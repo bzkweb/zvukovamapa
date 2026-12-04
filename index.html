@@ -138,8 +138,9 @@
   #formular .spodok .info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #formular .kruh-btn { flex: none; width: var(--tlacidlo); height: var(--tlacidlo); padding: 0; border: 0; border-radius: 50%;
            background: none; cursor: pointer; transition: transform .2s ease, opacity .2s; }
-  #formular .kruh-btn:hover { transform: scale(1.06); }
-  #formular .kruh-btn:disabled { cursor: default; transform: none; }
+  #formular .kruh-btn:not(:disabled):hover { transform: scale(1.06); }
+  #formular .kruh-btn:disabled { cursor: default; }
+  #fUlozit:disabled:not(.uklada) { opacity: .4; }      /* OK je neaktívne, kým nie je pridaná MP3 */
   #fSubor .ikona-fajka, #fSubor .ikona-odobrat { display: none; }
   #fSubor.vybrane .ikona-fajka { display: inline; }
   #fSubor.vybrane .ikona-plus { display: none; }
@@ -644,7 +645,7 @@ function otvorFormular() {
   $("fNazov").classList.remove("chybne");
   $("fChyba").textContent = ""; $("fSuborInfo").textContent = "MP3, max. 10 MB";
   odoberZvuk();
-  $("fUlozit").disabled = false; $("fUlozit").classList.remove("uklada");
+  $("fUlozit").classList.remove("uklada");
   $("formular").hidden = false;
   prisposobPopis();
   $("fNazov").focus();
@@ -656,6 +657,7 @@ function odoberZvuk() {
   $("fSubor").classList.remove("vybrane");
   $("fSubor").setAttribute("aria-label", "Vybrať MP3 nahrávku");
   $("fSubor").title = "";
+  $("fUlozit").disabled = true;
 }
 // + vyberie súbor; ✓ (pri prejdení myšou ×) vybranú nahrávku odoberie
 $("fSubor").onclick = () => novyZvuk ? odoberZvuk() : $("fSuborInput").click();
@@ -674,11 +676,13 @@ $("fSuborInput").onchange = e => {
   $("fSubor").classList.add("vybrane");
   $("fSubor").setAttribute("aria-label", "Odobrať nahrávku");
   $("fSubor").title = "Odobrať nahrávku";
+  $("fUlozit").disabled = false;
 };
 
 $("fUlozit").onclick = async () => {
   const nazov = $("fNazov").value.trim();
   if (!nazov) { $("fNazov").focus(); $("fNazov").classList.add("chybne"); return; }
+  if (!novyZvuk) return;
   $("fUlozit").disabled = true; $("fUlozit").classList.add("uklada"); $("fChyba").textContent = "";
   try {
     let zvuk = null;
@@ -699,7 +703,7 @@ $("fUlozit").onclick = async () => {
   } catch (e) {
     console.error(e);
     $("fChyba").textContent = "Nahrávku sa nepodarilo uložiť: " + (e.message || e);
-    $("fUlozit").disabled = false; $("fUlozit").classList.remove("uklada");
+    $("fUlozit").disabled = !novyZvuk; $("fUlozit").classList.remove("uklada");
   }
 };
 

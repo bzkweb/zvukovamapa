@@ -61,9 +61,10 @@
             font: 400 clamp(26px, 2.56vw, 49px)/1.15 var(--nadpis-font); color: var(--fialova);
             text-transform: uppercase; white-space: nowrap; pointer-events: none; user-select: none; }
   #logo { position: fixed; z-index: 4; right: var(--okraj); top: var(--okraj); display: block;
-          width: clamp(90px, 8.95vw, 172px); transition: opacity .2s; }
+          width: clamp(90px, 8.95vw, 172px); }
   #logo svg { display: block; width: 100%; height: auto; }
-  #logo:hover { opacity: .75; }
+  #logo { transform-origin: 100% 0; transition: transform .2s ease; }
+  #logo:hover { transform: scale(1.06); }
 
   /* Okrúhle tlačidlá + a ? */
   .kruh { position: fixed; z-index: 5; bottom: var(--okraj); width: var(--tlacidlo); height: var(--tlacidlo);
@@ -138,9 +139,12 @@
            background: none; cursor: pointer; transition: transform .2s ease, opacity .2s; }
   #formular .kruh-btn:hover { transform: scale(1.06); }
   #formular .kruh-btn:disabled { cursor: default; transform: none; }
-  #fSubor .ikona-fajka { display: none; }
+  #fSubor .ikona-fajka, #fSubor .ikona-odobrat { display: none; }
   #fSubor.vybrane .ikona-fajka { display: inline; }
   #fSubor.vybrane .ikona-plus { display: none; }
+  #fSubor.vybrane:hover .ikona-fajka { display: none; }          /* pri prejdení myšou: × = odobrať nahrávku */
+  #fSubor.vybrane:hover .ikona-odobrat { display: inline; }
+  #formular .info.vybrane .nadpis-info { display: none; }        /* po výbere iba názov súboru */
   #fUlozit .nacitava { display: none; }
   #fUlozit.uklada .ok { display: none; }
   #fUlozit.uklada .nacitava { display: inline; }
@@ -238,9 +242,10 @@
     <button type="button" class="kruh-btn" id="fSubor" aria-label="Vybrať MP3 nahrávku">
       <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/>
         <g class="ikona-plus"><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></g>
-        <polyline class="ikona-fajka" points="27,43 38,54 59,32" fill="none" stroke="#fff" stroke-width="6"/></svg>
+        <polyline class="ikona-fajka" points="26,42 37,53 60,30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="butt" stroke-linejoin="miter"/>
+        <text class="ikona-odobrat stred" x="43" y="55" text-anchor="middle" font-size="36" fill="#fff">×</text></svg>
     </button>
-    <div class="info"><span>Nahrávka</span><span id="fSuborInfo">MP3, max. 10 MB</span></div>
+    <div class="info" id="fInfoBlok"><span class="nadpis-info">Nahrávka</span><span id="fSuborInfo">MP3, max. 10 MB</span></div>
     <button type="button" class="kruh-btn" id="fUlozit" aria-label="Uložiť nahrávku">
       <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text class="ok stred" x="43" y="54" text-anchor="middle" font-size="30" fill="#fff">OK</text>
         <g class="nacitava" fill="#fff" font-size="30" text-anchor="middle"><text x="31" y="52">.</text><text x="43" y="52">.</text><text x="55" y="52">.</text></g></svg>
@@ -575,7 +580,7 @@ const btnPridat = $("btnPridat"), tip = $("tip");
 let rezimPridavania = false, novaPoloha = null, novyZvuk = null;
 
 function aktualizujPlus() {
-  const zrusit = rezimPridavania || okna.some(id => !$(id).hidden);
+  const zrusit = rezimPridavania || !$("oknoBod").hidden || !$("formular").hidden;   // nie pri okne Informácie
   btnPridat.classList.toggle("zrusit", zrusit);
   btnPridat.title = zrusit ? "Zrušiť" : "Pridať nahrávku";
   btnPridat.setAttribute("aria-label", btnPridat.title);
@@ -615,7 +620,7 @@ function nastavRezim(zap) {
 }
 btnPridat.onclick = () => {
   // ak je otvorené okno alebo režim pridávania, tlačidlo funguje ako „zrušiť“
-  if (rezimPridavania || okna.some(id => !$(id).hidden)) { zatvorOkna(); nastavRezim(false); return; }
+  if (rezimPridavania || !$("oknoBod").hidden || !$("formular").hidden) { zatvorOkna(); nastavRezim(false); return; }
   if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba adresa SUPABASE_URL)."); return; }
   if (!klucOk) { alert("SUPABASE_KEY nie je správny kľúč. Vložte „anon / publishable“ kľúč z Supabase."); return; }
   zatvorOkna();
@@ -633,15 +638,22 @@ function otvorFormular() {
   ["fNazov", "fInfo", "fAutor"].forEach(id => $(id).value = "");
   $("fNazov").classList.remove("chybne");
   $("fChyba").textContent = ""; $("fSuborInfo").textContent = "MP3, max. 10 MB";
-  novyZvuk = null;
-  $("fSubor").classList.remove("vybrane");
-  $("fSubor").setAttribute("aria-label", "Vybrať MP3 nahrávku");
+  odoberZvuk();
   $("fUlozit").disabled = false; $("fUlozit").classList.remove("uklada");
   $("formular").hidden = false;
   prisposobPopis();
   $("fNazov").focus();
 }
-$("fSubor").onclick = () => $("fSuborInput").click();
+function odoberZvuk() {
+  novyZvuk = null;
+  $("fSuborInfo").textContent = "MP3, max. 10 MB";
+  $("fInfoBlok").classList.remove("vybrane");
+  $("fSubor").classList.remove("vybrane");
+  $("fSubor").setAttribute("aria-label", "Vybrať MP3 nahrávku");
+  $("fSubor").title = "";
+}
+// + vyberie súbor; ✓ (pri prejdení myšou ×) vybranú nahrávku odoberie
+$("fSubor").onclick = () => novyZvuk ? odoberZvuk() : $("fSuborInput").click();
 $("fSuborInput").onchange = e => {
   const f = e.target.files[0];
   e.target.value = "";
@@ -652,8 +664,11 @@ $("fSuborInput").onchange = e => {
   if (f.size > MAX_MB * 1024 * 1024) { $("fChyba").textContent = `Súbor je väčší ako ${MAX_MB} MB.`; return; }
   novyZvuk = f;
   $("fSuborInfo").textContent = f.name;
+  $("fSuborInfo").title = f.name;
+  $("fInfoBlok").classList.add("vybrane");
   $("fSubor").classList.add("vybrane");
-  $("fSubor").setAttribute("aria-label", "Zmeniť MP3 nahrávku");
+  $("fSubor").setAttribute("aria-label", "Odobrať nahrávku");
+  $("fSubor").title = "Odobrať nahrávku";
 };
 
 $("fUlozit").onclick = async () => {

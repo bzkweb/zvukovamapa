@@ -373,17 +373,21 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
-/* ---- Obmedzenie pohybu na kruh s polomerom `polomer` ---- */
+/* ---- Obmedzenie pohybu: stred mapy max. `polomer` metrov od kostola ----
+   Rieši to priamo MapLibre (maxBounds) – hranica = polomer + polovica obrazovky,
+   prepočíta sa pri zmene veľkosti okna. Pohyb sa tak pri okraji nikdy „nezasekne“. */
 const mLat = 111320, mLng = 111320 * Math.cos(lat0 * Math.PI / 180);
-map.on("move", () => {
-  const c = map.getCenter();
-  const dx = (c.lng - lng0) * mLng, dy = (c.lat - lat0) * mLat;
-  const d = Math.hypot(dx, dy);
-  if (d > NASTAVENIA.polomer) {
-    const k = NASTAVENIA.polomer / d;
-    map.setCenter([lng0 + (c.lng - lng0) * k, lat0 + (c.lat - lat0) * k]);
-  }
-});
+function nastavHranice() {
+  map.setMaxBounds(null);
+  const c = map.getCenter(), b = map.getBounds();
+  const polSirka = (b.getEast() - b.getWest()) / 2;
+  const hore = b.getNorth() - c.lat, dole = c.lat - b.getSouth();
+  const rLng = NASTAVENIA.polomer / mLng, rLat = NASTAVENIA.polomer / mLat;
+  map.setMaxBounds([[lng0 - rLng - polSirka, lat0 - rLat - dole],
+                    [lng0 + rLng + polSirka, lat0 + rLat + hore]]);
+}
+map.on("load", nastavHranice);
+map.on("resize", nastavHranice);
 
 /* ---- Vrstevnice: stiahnu sa výškové dlaždice okolia, spoja a prepočítajú na čiary ---- */
 async function vypocitajVrstevnice() {
@@ -580,7 +584,7 @@ const btnPridat = $("btnPridat"), tip = $("tip");
 let rezimPridavania = false, novaPoloha = null, novyZvuk = null;
 
 function aktualizujPlus() {
-  const zrusit = rezimPridavania || !$("oknoBod").hidden || !$("formular").hidden;   // nie pri okne Informácie
+  const zrusit = rezimPridavania || !$("formular").hidden;   // iba počas pridávania nahrávky
   btnPridat.classList.toggle("zrusit", zrusit);
   btnPridat.title = zrusit ? "Zrušiť" : "Pridať nahrávku";
   btnPridat.setAttribute("aria-label", btnPridat.title);
@@ -620,7 +624,7 @@ function nastavRezim(zap) {
 }
 btnPridat.onclick = () => {
   // ak je otvorené okno alebo režim pridávania, tlačidlo funguje ako „zrušiť“
-  if (rezimPridavania || !$("oknoBod").hidden || !$("formular").hidden) { zatvorOkna(); nastavRezim(false); return; }
+  if (rezimPridavania || !$("formular").hidden) { zatvorOkna(); nastavRezim(false); return; }
   if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba adresa SUPABASE_URL)."); return; }
   if (!klucOk) { alert("SUPABASE_KEY nie je správny kľúč. Vložte „anon / publishable“ kľúč z Supabase."); return; }
   zatvorOkna();

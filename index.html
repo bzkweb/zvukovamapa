@@ -34,7 +34,7 @@
   :root {
     --fialova: #A17FFF;
     --fialova-svetla: #ECE5FF;
-    --okraj: 60px;                 /* okraje podľa mriežky v XD */
+    --okraj: 40px;                 /* vonkajší okraj stránky */
     --tlacidlo: 86px;
     --nadpis-font: "Woodkit Text", "Arial Black", sans-serif;
     --text-font: "Roboto", system-ui, sans-serif;
@@ -84,9 +84,8 @@
   .okno[hidden] { display: none; }
   .okno.vysoke { height: auto; max-height: calc(100dvh - 32px); }
   .okno h2 { max-width: 330px; margin: 0 56px 0 0; font: 400 30px/1.12 var(--nadpis-font); text-transform: uppercase; letter-spacing: .01em; }
-  .okno .zavriet { position: absolute; top: 32px; right: 32px; width: 30px; height: 30px; padding: 0;
-                   border: 0; background: none; cursor: pointer; }
-  .okno .zavriet svg { display: block; width: 100%; height: 100%; }
+  .okno .zavriet { position: absolute; top: 32px; right: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+                   font: 400 30px/1.12 var(--nadpis-font); color: var(--fialova); text-transform: uppercase; }
   .okno .obsah { margin-top: 72px; }
   .okno .sekcia + .sekcia { margin-top: 32px; }
   .okno .stitok { font-weight: 700; display: block; margin-bottom: 4px; }
@@ -136,7 +135,7 @@
   @media (max-width: 800px) {
     .okno { padding: 22px; font-size: 18px; }
     .okno h2 { font-size: 24px; }
-    .okno .zavriet { top: 22px; right: 22px; width: 24px; height: 24px; }
+    .okno .zavriet { top: 22px; right: 22px; font-size: 24px; }
     .okno .obsah { margin-top: 40px; }
     .cas-riadok { font-size: 20px; gap: 14px; }
     #tip { font-size: 15px; }
@@ -154,14 +153,14 @@
 <button class="kruh" id="btnPridat" title="Pridať nahrávku" aria-label="Pridať nahrávku">
   <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></svg>
 </button>
-<button class="kruh" id="btnInfo" title="O projekte" aria-label="O projekte">
+<button class="kruh" id="btnInfo" title="Informácie" aria-label="Informácie">
   <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text x="43" y="56" text-anchor="middle" font-size="30" fill="#fff">?</text></svg>
 </button>
 <div id="tip">Kliknite do mapy na miesto nahrávky</div>
 
 <!-- Okno nahrávky -->
 <section class="okno" id="oknoBod" hidden>
-  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
+  <button class="zavriet" aria-label="Zavrieť">X</button>
   <h2 id="bNazov"></h2>
   <div class="obsah">
     <div class="sekcia" id="bPopisBlok"><span class="stitok">Popis</span><p id="bPopis"></p></div>
@@ -179,10 +178,10 @@
   <button class="zmazat" id="bZmazat" hidden>Odstrániť bod</button>
 </section>
 
-<!-- Okno O projekte – text upravte tu -->
+<!-- Okno Informácie – text upravte tu -->
 <section class="okno" id="oknoInfo" hidden>
-  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
-  <h2>O&nbsp; projekte</h2>
+  <button class="zavriet" aria-label="Zavrieť">X</button>
+  <h2>Informácie</h2>
   <div class="obsah">
     <p>Zvuková mapa vznikla ako výsledok rezidencie a workshopu vizuálneho umelca Martina Bízika v&nbsp;Periférnych centrách.</p>
   </div>
@@ -190,7 +189,7 @@
 
 <!-- Okno nového bodu -->
 <section class="okno vysoke" id="formular" hidden>
-  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
+  <button class="zavriet" aria-label="Zavrieť">X</button>
   <h2>Nová nahrávka</h2>
   <label for="fNazov">Názov nahrávky</label>
   <input type="text" id="fNazov" maxlength="80">

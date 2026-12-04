@@ -135,6 +135,9 @@
            background: none; cursor: pointer; transition: transform .2s ease, opacity .2s; }
   #formular .kruh-btn:hover { transform: scale(1.06); }
   #formular .kruh-btn:disabled { cursor: default; transform: none; }
+  #fSubor .ikona-fajka { display: none; }
+  #fSubor.vybrane .ikona-fajka { display: inline; }
+  #fSubor.vybrane .ikona-plus { display: none; }
   #fUlozit .nacitava { display: none; }
   #fUlozit.uklada .ok { display: none; }
   #fUlozit.uklada .nacitava { display: inline; }
@@ -178,11 +181,11 @@
 <button class="kruh" id="btnPridat" title="Pridať nahrávku" aria-label="Pridať nahrávku">
   <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/>
     <g class="ikona-plus"><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></g>
-    <text class="ikona-zrusit" x="43" y="55" text-anchor="middle" font-size="36" fill="#fff">×</text>
+    <text class="ikona-zrusit stred" x="43" y="55" text-anchor="middle" font-size="36" fill="#fff">×</text>
   </svg>
 </button>
 <button class="kruh" id="btnInfo" title="Informácie" aria-label="Informácie">
-  <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text x="43" y="56" text-anchor="middle" font-size="30" fill="#fff">?</text></svg>
+  <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text class="stred" x="43" y="56" text-anchor="middle" font-size="30" fill="#fff">?</text></svg>
 </button>
 <div id="tip">Kliknite do mapy na miesto nahrávky</div>
 
@@ -225,16 +228,18 @@
     <label for="fAutor">Autor</label>
     <input type="text" class="pole" id="fAutor" maxlength="80">
     <label for="fInfo">Popis</label>
-    <textarea class="pole" id="fInfo" maxlength="300" rows="1"></textarea>
+    <textarea class="pole" id="fInfo" maxlength="150" rows="1"></textarea>
   </div>
   <div class="chyba" id="fChyba"></div>
   <div class="spodok">
     <button type="button" class="kruh-btn" id="fSubor" aria-label="Vybrať MP3 nahrávku">
-      <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></svg>
+      <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/>
+        <g class="ikona-plus"><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></g>
+        <polyline class="ikona-fajka" points="27,43 38,54 59,32" fill="none" stroke="#fff" stroke-width="6"/></svg>
     </button>
     <div class="info"><span>Nahrávka</span><span id="fSuborInfo">MP3, max. 10 MB</span></div>
     <button type="button" class="kruh-btn" id="fUlozit" aria-label="Uložiť nahrávku">
-      <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text class="ok" x="43" y="54" text-anchor="middle" font-size="30" fill="#fff">OK</text>
+      <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text class="ok stred" x="43" y="54" text-anchor="middle" font-size="30" fill="#fff">OK</text>
         <g class="nacitava" fill="#fff" font-size="30" text-anchor="middle"><text x="31" y="52">.</text><text x="43" y="52">.</text><text x="55" y="52">.</text></g></svg>
     </button>
     <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
@@ -569,6 +574,21 @@ function aktualizujPlus() {
 const sledovac = new MutationObserver(aktualizujPlus);
 okna.forEach(id => sledovac.observe($(id), { attributes: true, attributeFilter: ["hidden"] }));
 
+/* presné vycentrovanie znakov Woodkit (×, ?, OK) v kruhových tlačidlách podľa skutočného tvaru znaku */
+function vycentrujZnaky() {
+  const ctx = document.createElement("canvas").getContext("2d");
+  document.querySelectorAll("svg text.stred").forEach(t => {
+    const velkost = t.getAttribute("font-size");
+    ctx.font = `${velkost}px "Woodkit Text"`;
+    const m = ctx.measureText(t.textContent);
+    if (!m.actualBoundingBoxAscent && !m.actualBoundingBoxDescent) return;
+    t.setAttribute("text-anchor", "start");
+    t.setAttribute("x", (43 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2).toFixed(2));
+    t.setAttribute("y", (43 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2).toFixed(2));
+  });
+}
+document.fonts.load('36px "Woodkit Text"', "×?OK").then(vycentrujZnaky).catch(() => {});
+
 /* textové pole Popis rastie s textom */
 function prisposobPopis() {
   const t = $("fInfo");
@@ -604,6 +624,8 @@ function otvorFormular() {
   $("fNazov").classList.remove("chybne");
   $("fChyba").textContent = ""; $("fSuborInfo").textContent = "MP3, max. 10 MB";
   novyZvuk = null;
+  $("fSubor").classList.remove("vybrane");
+  $("fSubor").setAttribute("aria-label", "Vybrať MP3 nahrávku");
   $("fUlozit").disabled = false; $("fUlozit").classList.remove("uklada");
   $("formular").hidden = false;
   prisposobPopis();
@@ -620,6 +642,8 @@ $("fSuborInput").onchange = e => {
   if (f.size > MAX_MB * 1024 * 1024) { $("fChyba").textContent = `Súbor je väčší ako ${MAX_MB} MB.`; return; }
   novyZvuk = f;
   $("fSuborInfo").textContent = f.name;
+  $("fSubor").classList.add("vybrane");
+  $("fSubor").setAttribute("aria-label", "Zmeniť MP3 nahrávku");
 };
 
 $("fUlozit").onclick = async () => {

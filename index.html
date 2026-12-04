@@ -95,7 +95,7 @@
 
   /* Režim pridávania: výzva dole v strede (na úrovni tlačidiel) a fialový kurzor + */
   #tip { position: fixed; z-index: 5; left: 50%; bottom: calc(var(--okraj-dole) + var(--tlacidlo) / 2); transform: translate(-50%, 50%);
-         font: 400 clamp(16px, 1.8vw, 34px)/1.1 var(--nadpis-font); color: var(--fialova); text-transform: uppercase;
+         font: 400 clamp(14px, 1.25vw, 24px)/1.15 var(--nadpis-font); color: var(--fialova); text-transform: uppercase;
          text-align: center; display: none; pointer-events: none; width: calc(100vw - 2 * var(--okraj) - 2 * var(--tlacidlo) - 40px); }
   body.pridavanie #mapa .maplibregl-canvas {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M13 1h6v12h12v6H19v12h-6V19H1v-6h12z' fill='%23A17FFF'/%3E%3C/svg%3E") 16 16, crosshair; }
@@ -243,7 +243,7 @@
 
     /* Výzva pri pridávaní: nad tlačidlami, cez celú šírku */
     #tip { bottom: calc(var(--okraj-dole) + var(--tlacidlo) + 16px); transform: translateX(-50%);
-           width: calc(100vw - 2 * var(--okraj)); font-size: 18px; }
+           width: calc(100vw - 2 * var(--okraj)); font-size: 15px; }
 
   }
 
@@ -269,7 +269,7 @@
     #formular .pole { padding: 4px 0 14px; }
     #formular textarea.pole { max-height: 70px; }
     #formular .spodok { margin-top: 14px; gap: 12px; }
-    #tip { font-size: 16px; }
+    #tip { font-size: 13px; }
     #nacitanie { flex-direction: row; }
     #nacitanie .slovo, #nacitanie .bodky { display: inline; }
     #nacitanie .medzera { display: inline; }

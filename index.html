@@ -147,9 +147,9 @@
   #formular .pole + label { margin-top: 26px; }
   #formular .pole { display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: 0; outline: none;
            padding: 10px 0 22px; margin: 0; font: 400 25px/1.32 var(--text-font); color: var(--fialova); resize: none;
-           background: radial-gradient(circle, var(--fialova) 4px, transparent 4.5px) left bottom / 18px 8px space no-repeat; }   /* bodka 8 px, medzera 10 px */
+           background: radial-gradient(circle, var(--fialova) 2px, transparent 2.5px) left bottom / 12px 4px space no-repeat; }   /* jemné bodky: Ø 4 px, medzera 8 px */
   #formular textarea.pole { height: auto; min-height: 0; max-height: 200px; overflow-y: auto; }   /* rastie s textom */
-  #formular .pole.chybne { background-image: radial-gradient(circle, #d0306a 4px, transparent 4.5px); }
+  #formular .pole.chybne { background-image: radial-gradient(circle, #d0306a 2px, transparent 2.5px); }
   #formular .spodok { display: flex; align-items: center; gap: 22px; margin-top: 34px; }
   #formular .spodok .info { flex: 1; font: 400 19px/1.35 var(--text-font); min-width: 0; }   /* doplnková info: regular, o stupeň menšia */
   #formular .spodok .info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -164,14 +164,10 @@
   #fUlozit .nacitava { display: none; }
   #fUlozit.uklada .ok { display: none; }
   #fUlozit.uklada .nacitava { display: inline; }
-  /* bodky ako v podčiarknutí polí: Ø 8 px, medzera 10 px; jemné postupné rozsvietenie */
-  #fUlozit .nacitava circle { opacity: .25; will-change: opacity; animation: 1.8s ease-in-out infinite; }
-  #fUlozit .nacitava circle:nth-child(1) { animation-name: jemna1; }
-  #fUlozit .nacitava circle:nth-child(2) { animation-name: jemna2; }
-  #fUlozit .nacitava circle:nth-child(3) { animation-name: jemna3; }
-  @keyframes jemna1 { 0% { opacity: .25; } 12% { opacity: 1; } 78% { opacity: 1; } 95%, 100% { opacity: .25; } }
-  @keyframes jemna2 { 0%, 22% { opacity: .25; } 34% { opacity: 1; } 78% { opacity: 1; } 95%, 100% { opacity: .25; } }
-  @keyframes jemna3 { 0%, 44% { opacity: .25; } 56% { opacity: 1; } 78% { opacity: 1; } 95%, 100% { opacity: .25; } }
+  #fUlozit .nacitava text { opacity: 0; will-change: opacity; animation: 1.8s ease-in-out infinite; }
+  #fUlozit .nacitava text:nth-child(1) { animation-name: bodka1; }
+  #fUlozit .nacitava text:nth-child(2) { animation-name: bodka2; }
+  #fUlozit .nacitava text:nth-child(3) { animation-name: bodka3; }
   #formular .kruh-btn svg { display: block; width: 100%; height: 100%; }
   #formular .kruh-btn text { font-family: var(--nadpis-font); }
   #formular .chyba { color: #d0306a; font: 400 16px var(--text-font); min-height: 1em; margin-top: 14px; }
@@ -201,7 +197,7 @@
   button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
-    #nacitanie .bodky span, #fUlozit .nacitava circle { animation-duration: 3s !important; }
+    #nacitanie .bodky span, #fUlozit .nacitava text { animation-duration: 3s !important; }
   }
 
   /* ================= TABLET A MOBIL ================= */
@@ -350,7 +346,7 @@
     <div class="info" id="fInfoBlok"><span class="nadpis-info">Nahrávka</span><span id="fSuborInfo">MP3, max.&nbsp;10&nbsp;MB</span></div>
     <button type="button" class="kruh-btn" id="fUlozit" aria-label="Uložiť nahrávku">
       <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text class="ok stred" x="43" y="54" text-anchor="middle" font-size="30" fill="#fff">OK</text>
-        <g class="nacitava" fill="#fff"><circle cx="25" cy="43" r="4"/><circle cx="43" cy="43" r="4"/><circle cx="61" cy="43" r="4"/></g></svg>
+        <g class="nacitava" fill="#fff" font-size="30" text-anchor="middle"><text x="31" y="52">.</text><text x="43" y="52">.</text><text x="55" y="52">.</text></g></svg>
     </button>
     <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
   </div>

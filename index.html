@@ -10,6 +10,10 @@
 <!-- d3-contour: výpočet vrstevníc z výškového modelu priamo na stránke -->
 <script src="https://cdn.jsdelivr.net/npm/d3-array@3/dist/d3-array.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/d3-contour@4/dist/d3-contour.min.js"></script>
+<!-- Fonty: Roboto z Google Fonts, Woodkit Text z vlastných súborov (priečinok fonts/) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <!-- Supabase: spoločná databáza bodov a úložisko MP3 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -20,54 +24,123 @@
   #mapa .maplibregl-canvas:active { cursor: grabbing; }
   #mapa .maplibregl-ctrl-attrib { background: rgba(255,255,255,.7); font: 10px system-ui, sans-serif; }
   #mapa .maplibregl-ctrl-attrib a { color: inherit; }
-  /* Úvodná obrazovka, kým sa nenačítajú všetky dáta */
-  #nacitanie { position: fixed; inset: 0; z-index: 10; background: #fff; display: flex;
-               align-items: center; justify-content: center; font: 15px system-ui, sans-serif;
-               color: #2b2b2b; transition: opacity .4s ease; }
+  /* ================= DIZAJN (Adobe XD) ================= */
+  @font-face {                     /* Woodkit Text – nahrajte súbory do priečinka fonts/ */
+    font-family: "Woodkit Text";
+    src: url("fonts/WoodkitText-Regular.woff2") format("woff2"),
+         url("fonts/WoodkitText-Regular.otf") format("opentype");
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  :root {
+    --fialova: #A17FFF;
+    --fialova-svetla: #ECE5FF;
+    --okraj: 60px;                 /* okraje podľa mriežky v XD */
+    --tlacidlo: 86px;
+    --nadpis-font: "Woodkit Text", "Arial Black", sans-serif;
+    --text-font: "Roboto", system-ui, sans-serif;
+  }
+  @media (max-width: 800px) { :root { --okraj: 20px; --tlacidlo: 64px; } }
+
+  /* Úvodná obrazovka */
+  #nacitanie { position: fixed; inset: 0; z-index: 20; background: #fff; display: flex;
+               align-items: center; justify-content: center; transition: opacity .4s ease;
+               font: 30px/1 var(--nadpis-font); color: var(--fialova); text-transform: uppercase; }
   #nacitanie.skryt { opacity: 0; pointer-events: none; }
-  /* ===== Body s info a zvukom ===== */
-  .ovl { position: fixed; z-index: 5; display: flex; gap: 10px; left: 24px; bottom: 32px; }
-  .ovl button { width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer;
-                background: #2b2b2b; color: #fff; font: 28px/1 system-ui, sans-serif;
-                box-shadow: 0 2px 8px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
-  .ovl button.maly { width: 40px; height: 40px; font-size: 18px; align-self: center; opacity: .8; }
-  .ovl button.aktivny { background: #fff; color: #2b2b2b; outline: 2px solid #2b2b2b; transform: rotate(45deg); }
-  #tip { position: fixed; z-index: 5; left: 50%; top: 20px; transform: translateX(-50%); background: #2b2b2b; color: #fff;
-         font: 14px system-ui, sans-serif; padding: 8px 14px; border-radius: 20px; display: none; }
+
+  /* Nadpis a logo */
+  #nadpis { position: fixed; z-index: 4; left: var(--okraj); top: var(--okraj); margin: 0;
+            font: 400 clamp(26px, 2.56vw, 49px)/1.15 var(--nadpis-font); color: var(--fialova);
+            text-transform: uppercase; white-space: nowrap; pointer-events: none; user-select: none; }
+  #logo { position: fixed; z-index: 4; right: var(--okraj); top: var(--okraj);
+          width: clamp(90px, 8.95vw, 172px); height: auto; pointer-events: none; }
+
+  /* Okrúhle tlačidlá + a ? */
+  .kruh { position: fixed; z-index: 5; bottom: var(--okraj); width: var(--tlacidlo); height: var(--tlacidlo);
+          padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+          transition: transform .2s ease; -webkit-tap-highlight-color: transparent; }
+  .kruh svg { display: block; width: 100%; height: 100%; }
+  .kruh:hover { transform: scale(1.06); }
+  #btnPridat { left: var(--okraj); }
+  #btnPridat.aktivny { transform: rotate(45deg); }
+  #btnInfo { right: var(--okraj); }
+  .kruh text, .play text { font-family: var(--nadpis-font); }
+
+  #tip { position: fixed; z-index: 5; left: 50%; bottom: calc(var(--okraj) + 20px); transform: translateX(-50%);
+         background: var(--fialova); color: #fff; font: 500 18px var(--text-font);
+         padding: 10px 18px; display: none; white-space: nowrap; }
   body.pridavanie #mapa .maplibregl-canvas { cursor: crosshair; }
-  .bod-znacka { width: 16px; height: 16px; border-radius: 50%; background: #2b2b2b; border: 3px solid #fff;
-                box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
-  #formular { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.35); display: none;
-              align-items: center; justify-content: center; font: 14px system-ui, sans-serif; color: #2b2b2b; }
-  #formular .karta { background: #fff; border-radius: 10px; padding: 18px; width: min(360px, 90vw); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
-  #formular h3 { margin: 0 0 12px; font-size: 16px; }
-  #formular label { display: block; margin: 10px 0 4px; font-weight: 600; }
-  #formular input[type=text], #formular textarea { width: 100%; box-sizing: border-box; padding: 7px 8px; font: inherit;
-              border: 1px solid #bbb; border-radius: 6px; }
-  #formular textarea { height: 80px; resize: vertical; }
-  #formular .riadok { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  #formular button { padding: 7px 12px; font: inherit; border-radius: 6px; border: 1px solid #2b2b2b;
-              background: #fff; color: #2b2b2b; cursor: pointer; }
-  #formular button.hlavne { background: #2b2b2b; color: #fff; }
-  #formular audio { width: 100%; margin-top: 8px; }
-  #formular .tlacidla { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-  #nahravanieStav { font-size: 12px; opacity: .75; }
-  .maplibregl-popup-content { font: 14px system-ui, sans-serif; color: #2b2b2b; padding: 14px 16px; border-radius: 8px; min-width: 200px; max-width: 280px; }
-  .popup-nazov { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
-  .popup-info { margin: 0 0 10px; white-space: pre-wrap; line-height: 1.4; }
-  .popup-prehraj { display: flex; align-items: center; gap: 10px; }
-  .popup-prehraj button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #2b2b2b; color: #fff;
-                          font-size: 15px; cursor: pointer; flex: none; }
-  .popup-prehraj .cas { font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
-  .popup-prehraj .lista { flex: 1; height: 3px; background: #ddd; border-radius: 2px; overflow: hidden; }
-  .popup-prehraj .lista div { height: 100%; width: 0; background: #2b2b2b; }
-  #spravca { position: fixed; z-index: 6; right: 16px; top: 16px; background: #fff; border-radius: 8px; padding: 12px;
-             box-shadow: 0 2px 10px rgba(0,0,0,.2); font: 13px system-ui, sans-serif; color: #2b2b2b; display: none; width: 220px; }
-  #spravca input { width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font: inherit; border: 1px solid #bbb; border-radius: 5px; }
-  #spravca button { margin-top: 6px; padding: 6px 10px; font: inherit; border-radius: 5px; border: 1px solid #2b2b2b; background: #2b2b2b; color: #fff; cursor: pointer; }
-  #formular .chyba { color: #b00; font-size: 12px; margin-top: 8px; min-height: 1em; }
-  .popup-zmazat { margin-top: 10px; background: none; border: 0; padding: 0; font: 12px system-ui, sans-serif;
-                  color: #2b2b2b; opacity: .6; text-decoration: underline; cursor: pointer; }
+
+  /* Značka bodu – fialový trojuholník (Component 2) */
+  .bod-znacka { width: 44px; height: 38px; cursor: pointer; transition: transform .15s ease; transform-origin: 50% 100%; }
+  .bod-znacka svg { display: block; width: 100%; height: 100%; }
+  .bod-znacka:hover { transform: scale(1.15); }
+
+  /* Okná (nahrávka, o projekte, nový bod) */
+  .okno { position: fixed; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%);
+          width: min(585px, calc(100vw - 32px)); height: min(585px, calc(100dvh - 32px));
+          box-sizing: border-box; background: #fff; border: 6px solid var(--fialova);
+          padding: 32px; display: flex; flex-direction: column; overflow: auto;
+          color: var(--fialova); font: 400 25px/1.32 var(--text-font); }
+  .okno[hidden] { display: none; }
+  .okno.vysoke { height: auto; max-height: calc(100dvh - 32px); }
+  .okno h2 { max-width: 330px; margin: 0 56px 0 0; font: 400 30px/1.12 var(--nadpis-font); text-transform: uppercase; letter-spacing: .01em; }
+  .okno .zavriet { position: absolute; top: 32px; right: 32px; width: 30px; height: 30px; padding: 0;
+                   border: 0; background: none; cursor: pointer; }
+  .okno .zavriet svg { display: block; width: 100%; height: 100%; }
+  .okno .obsah { margin-top: 72px; }
+  .okno .sekcia + .sekcia { margin-top: 32px; }
+  .okno .stitok { font-weight: 700; display: block; margin-bottom: 4px; }
+  .okno p { margin: 0; white-space: pre-wrap; }
+
+  /* Prehrávač */
+  .prehravac { margin-top: auto; padding-top: 32px; }
+  .play { display: block; width: var(--tlacidlo); height: var(--tlacidlo); margin: 0 auto 20px; padding: 0;
+          border: 0; background: none; cursor: pointer; border-radius: 50%; }
+  .play svg { display: block; width: 100%; height: 100%; }
+  .cas-riadok { display: flex; align-items: center; gap: 24px; font: 500 30px/1 var(--text-font);
+                font-variant-numeric: tabular-nums; }
+  .lista { flex: 1; height: 4px; background: var(--fialova-svetla); cursor: pointer; position: relative; }
+  .lista::before { content: ""; position: absolute; inset: -10px 0; }      /* väčšia plocha na kliknutie */
+  .lista div { height: 100%; width: 0; background: var(--fialova); }
+  .zmazat { align-self: flex-start; margin-top: 20px; padding: 0; border: 0; background: none; cursor: pointer;
+            font: 500 16px var(--text-font); color: var(--fialova); text-decoration: underline; }
+
+  /* Formulár nového bodu */
+  .okno label { display: block; font-weight: 700; margin: 22px 0 6px; font-size: 20px; }
+  .okno label:first-of-type { margin-top: 40px; }
+  .okno input[type=text], .okno textarea { width: 100%; box-sizing: border-box; padding: 10px 12px;
+           font: 400 20px/1.3 var(--text-font); color: var(--fialova); border: 2px solid var(--fialova);
+           border-radius: 0; background: #fff; outline: none; }
+  .okno textarea { height: 110px; resize: vertical; }
+  .okno input::placeholder, .okno textarea::placeholder { color: #c9b8ff; }
+  .okno input.chybne { border-color: #d0306a; }
+  .okno .riadok { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .okno .btn { padding: 10px 18px; font: 500 18px var(--text-font); border: 2px solid var(--fialova);
+               background: #fff; color: var(--fialova); cursor: pointer; }
+  .okno .btn.hlavne { background: var(--fialova); color: #fff; }
+  .okno .btn:disabled { opacity: .5; cursor: default; }
+  .okno .subor { font-size: 16px; word-break: break-all; }
+  .okno audio { width: 100%; margin-top: 12px; }
+  .okno .chyba { color: #d0306a; font-size: 16px; min-height: 1em; margin-top: 12px; }
+  .okno .tlacidla { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+
+  /* Správca */
+  #spravca { position: fixed; z-index: 6; right: var(--okraj); top: calc(var(--okraj) + 90px); width: 240px;
+             background: #fff; border: 4px solid var(--fialova); padding: 14px; display: none;
+             font: 400 15px var(--text-font); color: var(--fialova); }
+  #spravca input { width: 100%; box-sizing: border-box; margin: 5px 0; padding: 7px; font: inherit;
+                   border: 2px solid var(--fialova); color: var(--fialova); }
+  #spravca button { margin-top: 6px; padding: 7px 12px; font: 500 15px var(--text-font); border: 0;
+                    background: var(--fialova); color: #fff; cursor: pointer; }
+
+  @media (max-width: 800px) {
+    .okno { padding: 22px; font-size: 18px; }
+    .okno h2 { font-size: 24px; }
+    .okno .zavriet { top: 22px; right: 22px; width: 24px; height: 24px; }
+    .okno .obsah { margin-top: 40px; }
+    .cas-riadok { font-size: 20px; gap: 14px; }
+    #tip { font-size: 15px; }
+  }
 </style>
 </head>
 <body>
@@ -75,12 +148,71 @@
 <div id="mapa"></div>
 <div id="nacitanie">Načítavam mapu…</div>
 
-<div class="ovl">
-  <button id="btnPridat" title="Pridať bod">+</button>
-</div>
-<div id="tip">Kliknite do mapy na miesto nového bodu</div>
+<h1 id="nadpis">Zvuková&nbsp; mapa<br>Dúbravice</h1>
+<svg id="logo" viewBox="0 0 171.896 67.988" aria-hidden="true"><path fill="#A17FFF" transform="translate(0 13.956)" d="M0,.362V-.556C.519-1.347,1.249-1.1,1.734-2.188c.5-1.122.292-1.933.713-3.364,1.266-.942,2.846-1.572,3.67-2.957,1.295,1.119,2.3-.466,3.874-.407,1.227.044,2.446,1.223,3.773,1.325,1.541.118,3.675-.611,5.607-1.122,9.172-2.422,21.574-1.019,32.114-1.019,4.4,0,8.667-.8,12.744,0,3-1.192,6.537-1.023,9.991-1.325,10.354-.907,20.779-2.187,31.5-2.651,10.914-.472,22.792-.474,31.809,1.835,4.407,1.129,9.144,2.349,11.52,5.4.11,2.5,2.685,4.189,1.428,6.832-.244.514-.848.494-1.224,1.121-.264.441-.408,1.243-.713,1.53-.544.51-1.526.37-2.141.917a8,8,0,0,0-.918,1.631,25.948,25.948,0,0,0-2.753,5,14.154,14.154,0,0,0-5,7.443c-1.047.584-1.429,2.027-2.14,2.854-.24.277-.722.4-.715.815,4.971-.463,10.97-4.909,17.23-3.057,1.753.518,2.867,1.8,4.588,2.548.3,1.2.9,2.091.815,3.671a53.289,53.289,0,0,0,6.423,9.583,36.263,36.263,0,0,0,4.18,3.875c2.238,1.89,5.623,5.531,2.549,8.665-5.888-1.2-10.532-2.989-14.171-6.322-2.881-2.638-4.188-5.918-5.912-9.481a6.589,6.589,0,0,0-2.04-2.956c-2.414.372-3.484,2.089-6.118,2.242-1.181,1.732-3.955,1.606-5.811,2.957-.427.311-.493.959-.918,1.427-.407.45-.961.52-1.324.816-3.157,2.564,3.342,5.31,5.1,6.322,2.288,1.318,5.476,2.346,7.34,3.67,1.28.908,2.853,2.7,2.754,4.282-.092,1.455-1.506,1.89-2.041,3.058-11.451-1.122-20.429-4.718-25.589-12.133-.973,1.561-2.656,3.012-3.976,4.792a22.829,22.829,0,0,1-1.325,2.14c-.675.72-1.894.869-2.548,1.53-1.342,1.358-1.585,5.568-4.689,4.589-1.677-2.424-1.613-7.316-1.121-11.011-2.287.118-4.563,1.332-7.035.714-1.16-.29-2.766-1.6-2.754-2.855A5.785,5.785,0,0,1,99.5,38.8a15.027,15.027,0,0,1,5.1-4.078,58.577,58.577,0,0,1,8.155-3.976c1.61-.558,4.052-.792,4.384-2.243.314-1.375-.777-2.993-.917-3.874-3.485,1.258-6.527,2.407-9.889,3.976-3.127,1.459-6.32,3.7-10.6,3.261-2.3-.237-4.691-1.832-3.568-4.894.8-2.179,3.725-3.892,5.608-5,1.106-.646,2.332-1.23,3.467-1.835,1.211-.646,2.122-1.628,3.161-2.14,2.417-1.194,4.4-2.024,6.83-3.161,1.731-.812,5.376-2.537,7.953-2.141a7.874,7.874,0,0,1,2.447,1.223c.626.391,1.674,1.283,2.548,1.121,1.157-.212,1.334-2.264,1.835-3.364,1.68-3.679,5.3-7.466,6.015-11.419-2.582-.827-6.346-.743-9.379-.51-1.936.15-3.731.823-5-.2-1.861,1.465-4.868.807-7.748,1.02-1.241.09-2.413.629-3.671.816-4.868.721-9.878-.167-14.681.816-1.136.231-2.212.95-3.365,1.121-1.369.2-2.851.067-4.281.2s-2.862.27-4.282.407c-2.9.281-6.12.1-8.971.509-.768.112-1.535.649-2.345.715-2.463.195-5.149-.746-7.952-.612a74.517,74.517,0,0,1-8.156-.2c-2.721-.169-5.591.03-8.361-.2a53.247,53.247,0,0,0-8.461-.2c-2.042.158-4.008,1.267-6.219,1.224-2.383,1.83-3.449,4.979-4.384,8.257-.919-.364-1.826.555-2.855.51-.887-.038-1.648-.82-2.548-.917-1.594-.171-3.134.293-4.588,0-2.25-.453-3.263-2.29-5.2-2.651-.372-.293-.469-1-.917-1.223-.607-.3-1.457-.028-2.04-.306-.428-.205-.538-.676-.917-1.02C4.629,6.827,3.148,6.48,2.243,5.459,1.975,3.28.339,2.469,0,.362"/></svg>
 
-<!-- Prihlásenie správcu: otvorí sa iba na adrese …/mapa.html#admin -->
+<button class="kruh" id="btnPridat" title="Pridať nahrávku" aria-label="Pridať nahrávku">
+  <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><rect x="40" y="28" width="6" height="30" fill="#fff"/><rect x="28" y="40" width="30" height="6" fill="#fff"/></svg>
+</button>
+<button class="kruh" id="btnInfo" title="O projekte" aria-label="O projekte">
+  <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/><text x="43" y="56" text-anchor="middle" font-size="30" fill="#fff">?</text></svg>
+</button>
+<div id="tip">Kliknite do mapy na miesto nahrávky</div>
+
+<!-- Okno nahrávky -->
+<section class="okno" id="oknoBod" hidden>
+  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
+  <h2 id="bNazov"></h2>
+  <div class="obsah">
+    <div class="sekcia" id="bPopisBlok"><span class="stitok">Popis</span><p id="bPopis"></p></div>
+    <div class="sekcia" id="bAutorBlok"><span class="stitok">Autor nahrávky</span><p id="bAutor"></p></div>
+  </div>
+  <div class="prehravac" id="bPrehravac">
+    <button class="play" id="bPlay" aria-label="Prehrať">
+      <svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="43" fill="#A17FFF"/>
+        <polygon id="ikonaPlay" points="59,43 32,59 32,27" fill="#fff"/>
+        <g id="ikonaPauza" fill="#fff" style="display:none"><rect x="30.5" y="29" width="8" height="28.1"/><rect x="47.5" y="29" width="8" height="28.1"/></g>
+      </svg>
+    </button>
+    <div class="cas-riadok"><span id="bCas">0:00</span><div class="lista" id="bLista"><div id="bPlna"></div></div><span id="bDlzka">0:00</span></div>
+  </div>
+  <button class="zmazat" id="bZmazat" hidden>Odstrániť bod</button>
+</section>
+
+<!-- Okno O projekte – text upravte tu -->
+<section class="okno" id="oknoInfo" hidden>
+  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
+  <h2>O&nbsp; projekte</h2>
+  <div class="obsah">
+    <p>Zvuková mapa vznikla ako výsledok rezidencie a workshopu vizuálneho umelca Martina Bízika v&nbsp;Periférnych centrách.</p>
+  </div>
+</section>
+
+<!-- Okno nového bodu -->
+<section class="okno vysoke" id="formular" hidden>
+  <button class="zavriet" aria-label="Zavrieť"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3L27 27M27 3L3 27" stroke="#A17FFF" stroke-width="5"/></svg></button>
+  <h2>Nová nahrávka</h2>
+  <label for="fNazov">Názov nahrávky</label>
+  <input type="text" id="fNazov" maxlength="80">
+  <label for="fInfo">Popis</label>
+  <textarea id="fInfo" maxlength="600"></textarea>
+  <label for="fAutor">Autor nahrávky</label>
+  <input type="text" id="fAutor" maxlength="80">
+  <label>Zvuk (MP3, max. 10 MB)</label>
+  <div class="riadok">
+    <button type="button" class="btn" id="fSubor">Vybrať MP3…</button>
+    <span class="subor" id="nahravanieStav"></span>
+    <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
+  </div>
+  <audio id="fNahlad" controls controlslist="nodownload" hidden></audio>
+  <div class="chyba" id="fChyba"></div>
+  <div class="tlacidla">
+    <button type="button" class="btn" id="fZrusit">Zrušiť</button>
+    <button type="button" class="btn hlavne" id="fUlozit">Uložiť</button>
+  </div>
+</section>
+
+<!-- Prihlásenie správcu: zobrazí sa iba na adrese stránky s #admin -->
 <div id="spravca">
   <div id="spravcaPrihlasenie">
     <strong>Správca</strong>
@@ -90,30 +222,8 @@
     <div id="sStav"></div>
   </div>
   <div id="spravcaPrihlaseny" hidden>
-    Prihlásený správca – v okne bodu môžete bod odstrániť.<br>
+    Prihlásený správca – v okne nahrávky ju môžete odstrániť.<br>
     <button id="sOdhlasit">Odhlásiť</button>
-  </div>
-</div>
-
-<div id="formular">
-  <div class="karta">
-    <h3>Nový bod</h3>
-    <label for="fNazov">Názov</label>
-    <input type="text" id="fNazov" maxlength="80">
-    <label for="fInfo">Krátke info</label>
-    <textarea id="fInfo" maxlength="600"></textarea>
-    <label>Zvuková nahrávka (MP3, max. 10 MB)</label>
-    <div class="riadok">
-      <button type="button" id="fSubor">Vybrať MP3…</button>
-      <span id="nahravanieStav"></span>
-      <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
-    </div>
-    <audio id="fNahlad" controls controlslist="nodownload" hidden></audio>
-    <div class="chyba" id="fChyba"></div>
-    <div class="tlacidla">
-      <button type="button" id="fZrusit">Zrušiť</button>
-      <button type="button" id="fUlozit" class="hlavne">Uložiť</button>
-    </div>
   </div>
 </div>
 
@@ -336,76 +446,79 @@ const sb = nastavene ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let jeSpravca = false;
 const znacky = [];
 
-/* ---- prehrávač (bez možnosti stiahnutia v rozhraní) ---- */
-const prehravac = new Audio();
-prehravac.preload = "none";
-let aktivnyOvladac = null;
-const fmt = t => isFinite(t) ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "0:00";
-["timeupdate", "ended", "pause", "play"].forEach(ev =>
-  prehravac.addEventListener(ev, () => aktivnyOvladac && aktivnyOvladac.obnov()));
-
-function el(tag, trieda, text) {
-  const e = document.createElement(tag);
-  if (trieda) e.className = trieda;
-  if (text != null) e.textContent = text;
-  return e;
-}
+const $ = id => document.getElementById(id);
+const fmt = t => isFinite(t) && t >= 0 ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "0:00";
 const urlZvuku = bod => bod.zvuk ? sb.storage.from("zvuky").getPublicUrl(bod.zvuk).data.publicUrl : null;
 
-function obsahPopupu(bod, marker) {
-  const url = urlZvuku(bod);
-  const box = el("div");
-  box.addEventListener("contextmenu", e => e.preventDefault());
-  box.append(el("p", "popup-nazov", bod.nazov));
-  if (bod.info) box.append(el("p", "popup-info", bod.info));
-  if (url) {
-    const riadok = el("div", "popup-prehraj");
-    const btn = el("button", null, "▶"); btn.title = "Prehrať nahrávku";
-    const lista = el("div", "lista"), plna = el("div"); lista.append(plna);
-    const cas = el("span", "cas", "0:00");
-    riadok.append(btn, lista, cas);
-    box.append(riadok);
-    const ovladac = { obnov() {
-      const moj = prehravac.src === url, hra = moj && !prehravac.paused;
-      btn.textContent = hra ? "❚❚" : "▶";
-      plna.style.width = moj && prehravac.duration ? (prehravac.currentTime / prehravac.duration * 100) + "%" : "0";
-      cas.textContent = moj ? fmt(prehravac.currentTime) : "0:00";
-    } };
-    btn.onclick = () => {
-      if (prehravac.src !== url) prehravac.src = url;
-      const predosly = aktivnyOvladac; aktivnyOvladac = ovladac;
-      if (predosly && predosly !== ovladac) predosly.obnov();
-      prehravac.paused ? prehravac.play() : prehravac.pause();
-    };
-  }
-  if (jeSpravca) {
-    const z = el("button", "popup-zmazat", "Odstrániť bod");
-    z.onclick = async () => {
-      if (!confirm("Naozaj odstrániť bod „" + bod.nazov + "“?")) return;
-      const { error } = await sb.from("body").delete().eq("id", bod.id);
-      if (error) { alert("Nepodarilo sa odstrániť: " + error.message); return; }
-      if (bod.zvuk) await sb.storage.from("zvuky").remove([bod.zvuk]);
-      if (prehravac.src === url) prehravac.pause();
-      marker.remove();
-    };
-    box.append(z);
-  }
-  return box;
+/* ---- okná ---- */
+const okna = ["oknoBod", "oknoInfo", "formular"];
+function zatvorOkna() {
+  okna.forEach(id => $(id).hidden = true);
+  prehravac.pause();
+  $("fNahlad").pause();
 }
+document.querySelectorAll(".okno .zavriet").forEach(b => b.onclick = zatvorOkna);
+addEventListener("keydown", e => { if (e.key === "Escape") { zatvorOkna(); nastavRezim(false); } });
+$("btnInfo").onclick = () => { const bolo = !$("oknoInfo").hidden; zatvorOkna(); $("oknoInfo").hidden = bolo; };
 
+/* ---- prehrávač (bez možnosti stiahnutia v rozhraní) ---- */
+const prehravac = new Audio();
+prehravac.preload = "metadata";
+function obnovPrehravac() {
+  const hra = !prehravac.paused;
+  $("ikonaPlay").style.display = hra ? "none" : "";
+  $("ikonaPauza").style.display = hra ? "" : "none";
+  $("bPlay").setAttribute("aria-label", hra ? "Pozastaviť" : "Prehrať");
+  $("bCas").textContent = fmt(prehravac.currentTime);
+  $("bDlzka").textContent = fmt(prehravac.duration);
+  $("bPlna").style.width = prehravac.duration ? (prehravac.currentTime / prehravac.duration * 100) + "%" : "0";
+}
+["timeupdate", "ended", "pause", "play", "loadedmetadata", "durationchange"].forEach(ev => prehravac.addEventListener(ev, obnovPrehravac));
+$("bPlay").onclick = () => prehravac.paused ? prehravac.play() : prehravac.pause();
+$("bLista").onclick = e => {
+  if (!prehravac.duration) return;
+  const r = $("bLista").getBoundingClientRect();
+  prehravac.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * prehravac.duration;
+};
+$("oknoBod").addEventListener("contextmenu", e => e.preventDefault());
+
+/* ---- okno nahrávky ---- */
+let aktualny = null;   // { bod, marker }
+function otvorBod(bod, marker) {
+  zatvorOkna();
+  aktualny = { bod, marker };
+  $("bNazov").textContent = bod.nazov;
+  $("bPopis").textContent = bod.info || "";   $("bPopisBlok").hidden = !bod.info;
+  $("bAutor").textContent = bod.autor || "";  $("bAutorBlok").hidden = !bod.autor;
+  const url = urlZvuku(bod);
+  $("bPrehravac").hidden = !url;
+  if (url) { if (prehravac.src !== url) { prehravac.src = url; prehravac.load(); } }
+  else prehravac.removeAttribute("src");
+  obnovPrehravac();
+  $("bZmazat").hidden = !jeSpravca;
+  $("oknoBod").hidden = false;
+}
+$("bZmazat").onclick = async () => {
+  if (!aktualny) return;
+  const { bod, marker } = aktualny;
+  if (!confirm("Naozaj odstrániť nahrávku „" + bod.nazov + "“?")) return;
+  const { error } = await sb.from("body").delete().eq("id", bod.id);
+  if (error) { alert("Nepodarilo sa odstrániť: " + error.message); return; }
+  if (bod.zvuk) await sb.storage.from("zvuky").remove([bod.zvuk]);
+  marker.remove();
+  zatvorOkna();
+};
+
+/* ---- značky ---- */
 function pridajZnacku(bod) {
-  const e = el("div", "bod-znacka"); e.title = bod.nazov;
-  const marker = new maplibregl.Marker({ element: e }).setLngLat([bod.lng, bod.lat]).addTo(map);
-  const popup = new maplibregl.Popup({ offset: 14, maxWidth: "300px" });
-  // obsah sa vytvára pri každom otvorení (aby sa po prihlásení správcu objavilo „Odstrániť“)
-  popup.on("open", () => popup.setDOMContent(obsahPopupu(bod, marker)));
-  popup.on("close", () => { const u = urlZvuku(bod); if (u && prehravac.src === u) prehravac.pause(); });
-  popup.setDOMContent(el("div"));
-  marker.setPopup(popup);
-  znacky.push(marker);
+  const e = document.createElement("div");
+  e.className = "bod-znacka";
+  e.title = bod.nazov;
+  e.innerHTML = '<svg viewBox="0 0 44 38"><polygon points="0,0 44,0 22,38" fill="#A17FFF"/></svg>';
+  const marker = new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([bod.lng, bod.lat]).addTo(map);
+  e.addEventListener("click", ev => { ev.stopPropagation(); otvorBod(bod, marker); });
   return marker;
 }
-
 async function nacitajBody() {
   if (!sb) return;
   const { data, error } = await sb.from("body").select("*").order("created_at");
@@ -415,7 +528,6 @@ async function nacitajBody() {
 map.on("load", nacitajBody);
 
 /* ---- pridávanie (môže ktokoľvek) ---- */
-const $ = id => document.getElementById(id);
 const btnPridat = $("btnPridat"), tip = $("tip");
 let rezimPridavania = false, novaPoloha = null, novyZvuk = null;
 
@@ -427,27 +539,28 @@ function nastavRezim(zap) {
 }
 btnPridat.onclick = () => {
   if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba adresa SUPABASE_URL)."); return; }
-  if (!klucOk) { alert("SUPABASE_KEY nie je správny kľúč. Vložte „anon / publishable“ kľúč z Supabase (Project Settings → API Keys)."); return; }
+  if (!klucOk) { alert("SUPABASE_KEY nie je správny kľúč. Vložte „anon / publishable“ kľúč z Supabase."); return; }
+  zatvorOkna();
   nastavRezim(!rezimPridavania);
 };
 map.on("click", e => {
-  if (!rezimPridavania) return;
+  if (!rezimPridavania) { zatvorOkna(); return; }
   nastavRezim(false);
   novaPoloha = e.lngLat;
   otvorFormular();
 });
 
 function otvorFormular() {
-  $("fNazov").value = ""; $("fInfo").value = ""; $("fChyba").textContent = "";
-  $("fNazov").style.borderColor = "";
+  zatvorOkna();
+  ["fNazov", "fInfo", "fAutor"].forEach(id => $(id).value = "");
+  $("fNazov").classList.remove("chybne");
+  $("fChyba").textContent = ""; $("nahravanieStav").textContent = "";
   novyZvuk = null; $("fNahlad").hidden = true; $("fNahlad").removeAttribute("src");
-  $("nahravanieStav").textContent = "";
   $("fUlozit").disabled = false; $("fUlozit").textContent = "Uložiť";
-  $("formular").style.display = "flex";
+  $("formular").hidden = false;
   $("fNazov").focus();
 }
-const zatvorFormular = () => { $("fNahlad").pause(); $("formular").style.display = "none"; };
-
+$("fZrusit").onclick = zatvorOkna;
 $("fSubor").onclick = () => $("fSuborInput").click();
 $("fSuborInput").onchange = e => {
   const f = e.target.files[0];
@@ -462,12 +575,10 @@ $("fSuborInput").onchange = e => {
   $("fNahlad").src = URL.createObjectURL(f);
   $("fNahlad").hidden = false;
 };
-$("fZrusit").onclick = zatvorFormular;
-$("formular").addEventListener("click", e => { if (e.target.id === "formular") zatvorFormular(); });
 
 $("fUlozit").onclick = async () => {
   const nazov = $("fNazov").value.trim();
-  if (!nazov) { $("fNazov").focus(); $("fNazov").style.borderColor = "#c00"; return; }
+  if (!nazov) { $("fNazov").focus(); $("fNazov").classList.add("chybne"); return; }
   $("fUlozit").disabled = true; $("fUlozit").textContent = "Ukladám…"; $("fChyba").textContent = "";
   try {
     let zvuk = null;
@@ -477,14 +588,17 @@ $("fUlozit").onclick = async () => {
       if (error) throw error;
     }
     const { data, error } = await sb.from("body").insert({
-      lng: novaPoloha.lng, lat: novaPoloha.lat, nazov, info: $("fInfo").value.trim() || null, zvuk
+      lng: novaPoloha.lng, lat: novaPoloha.lat, nazov,
+      info: $("fInfo").value.trim() || null,
+      autor: $("fAutor").value.trim() || null,
+      zvuk
     }).select().single();
     if (error) throw error;
-    zatvorFormular();
-    pridajZnacku(data).togglePopup();
+    const m = pridajZnacku(data);
+    otvorBod(data, m);
   } catch (e) {
     console.error(e);
-    $("fChyba").textContent = "Bod sa nepodarilo uložiť: " + (e.message || e);
+    $("fChyba").textContent = "Nahrávku sa nepodarilo uložiť: " + (e.message || e);
     $("fUlozit").disabled = false; $("fUlozit").textContent = "Uložiť";
   }
 };
@@ -496,7 +610,8 @@ async function obnovSpravcu() {
   jeSpravca = !!(data && data.session);
   $("spravcaPrihlasenie").hidden = jeSpravca;
   $("spravcaPrihlaseny").hidden = !jeSpravca;
-  if (jeSpravca || location.hash === "#admin") $("spravca").style.display = "block";
+  $("spravca").style.display = (jeSpravca || location.hash === "#admin") ? "block" : "none";
+  if (aktualny && !$("oknoBod").hidden) $("bZmazat").hidden = !jeSpravca;
 }
 $("sPrihlasit").onclick = async () => {
   $("sStav").textContent = "Prihlasujem…";
@@ -504,7 +619,7 @@ $("sPrihlasit").onclick = async () => {
   $("sStav").textContent = error ? "Nesprávny e-mail alebo heslo." : "";
   obnovSpravcu();
 };
-$("sOdhlasit").onclick = async () => { await sb.auth.signOut(); jeSpravca = false; $("spravca").style.display = "none"; obnovSpravcu(); };
+$("sOdhlasit").onclick = async () => { await sb.auth.signOut(); jeSpravca = false; obnovSpravcu(); };
 addEventListener("hashchange", obnovSpravcu);
 obnovSpravcu();
 </script>

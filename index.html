@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mapa – Dúbravica</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<!-- d3-contour: výpočet vrstevníc z výškového modelu priamo na stránke -->
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-contour@4/dist/d3-contour.min.js"></script>
+<!-- Supabase: spoločná databáza bodov a úložisko MP3 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  #mapa { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+  #mapa .maplibregl-canvas { cursor: grab; }
+  #mapa .maplibregl-canvas:active { cursor: grabbing; }
+  #mapa .maplibregl-ctrl-attrib { background: rgba(255,255,255,.7); font: 10px system-ui, sans-serif; }
+  #mapa .maplibregl-ctrl-attrib a { color: inherit; }
+  /* Úvodná obrazovka, kým sa nenačítajú všetky dáta */
+  #nacitanie { position: fixed; inset: 0; z-index: 10; background: #fff; display: flex;
+               align-items: center; justify-content: center; font: 15px system-ui, sans-serif;
+               color: #2b2b2b; transition: opacity .4s ease; }
+  #nacitanie.skryt { opacity: 0; pointer-events: none; }
+  /* ===== Body s info a zvukom ===== */
+  .ovl { position: fixed; z-index: 5; display: flex; gap: 10px; left: 24px; bottom: 32px; }
+  .ovl button { width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer;
+                background: #2b2b2b; color: #fff; font: 28px/1 system-ui, sans-serif;
+                box-shadow: 0 2px 8px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
+  .ovl button.maly { width: 40px; height: 40px; font-size: 18px; align-self: center; opacity: .8; }
+  .ovl button.aktivny { background: #fff; color: #2b2b2b; outline: 2px solid #2b2b2b; transform: rotate(45deg); }
+  #tip { position: fixed; z-index: 5; left: 50%; top: 20px; transform: translateX(-50%); background: #2b2b2b; color: #fff;
+         font: 14px system-ui, sans-serif; padding: 8px 14px; border-radius: 20px; display: none; }
+  body.pridavanie #mapa .maplibregl-canvas { cursor: crosshair; }
+  .bod-znacka { width: 16px; height: 16px; border-radius: 50%; background: #2b2b2b; border: 3px solid #fff;
+                box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
+  #formular { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.35); display: none;
+              align-items: center; justify-content: center; font: 14px system-ui, sans-serif; color: #2b2b2b; }
+  #formular .karta { background: #fff; border-radius: 10px; padding: 18px; width: min(360px, 90vw); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  #formular h3 { margin: 0 0 12px; font-size: 16px; }
+  #formular label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  #formular input[type=text], #formular textarea { width: 100%; box-sizing: border-box; padding: 7px 8px; font: inherit;
+              border: 1px solid #bbb; border-radius: 6px; }
+  #formular textarea { height: 80px; resize: vertical; }
+  #formular .riadok { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #formular button { padding: 7px 12px; font: inherit; border-radius: 6px; border: 1px solid #2b2b2b;
+              background: #fff; color: #2b2b2b; cursor: pointer; }
+  #formular button.hlavne { background: #2b2b2b; color: #fff; }
+  #formular audio { width: 100%; margin-top: 8px; }
+  #formular .tlacidla { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  #nahravanieStav { font-size: 12px; opacity: .75; }
+  .maplibregl-popup-content { font: 14px system-ui, sans-serif; color: #2b2b2b; padding: 14px 16px; border-radius: 8px; min-width: 200px; max-width: 280px; }
+  .popup-nazov { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+  .popup-info { margin: 0 0 10px; white-space: pre-wrap; line-height: 1.4; }
+  .popup-prehraj { display: flex; align-items: center; gap: 10px; }
+  .popup-prehraj button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #2b2b2b; color: #fff;
+                          font-size: 15px; cursor: pointer; flex: none; }
+  .popup-prehraj .cas { font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
+  .popup-prehraj .lista { flex: 1; height: 3px; background: #ddd; border-radius: 2px; overflow: hidden; }
+  .popup-prehraj .lista div { height: 100%; width: 0; background: #2b2b2b; }
+  #spravca { position: fixed; z-index: 6; right: 16px; top: 16px; background: #fff; border-radius: 8px; padding: 12px;
+             box-shadow: 0 2px 10px rgba(0,0,0,.2); font: 13px system-ui, sans-serif; color: #2b2b2b; display: none; width: 220px; }
+  #spravca input { width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font: inherit; border: 1px solid #bbb; border-radius: 5px; }
+  #spravca button { margin-top: 6px; padding: 6px 10px; font: inherit; border-radius: 5px; border: 1px solid #2b2b2b; background: #2b2b2b; color: #fff; cursor: pointer; }
+  #formular .chyba { color: #b00; font-size: 12px; margin-top: 8px; min-height: 1em; }
+  .popup-zmazat { margin-top: 10px; background: none; border: 0; padding: 0; font: 12px system-ui, sans-serif;
+                  color: #2b2b2b; opacity: .6; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="mapa"></div>
+<div id="nacitanie">Načítavam mapu…</div>
+
+<div class="ovl">
+  <button id="btnPridat" title="Pridať bod">+</button>
+</div>
+<div id="tip">Kliknite do mapy na miesto nového bodu</div>
+
+<!-- Prihlásenie správcu: otvorí sa iba na adrese …/mapa.html#admin -->
+<div id="spravca">
+  <div id="spravcaPrihlasenie">
+    <strong>Správca</strong>
+    <input type="email" id="sEmail" placeholder="e-mail" autocomplete="username">
+    <input type="password" id="sHeslo" placeholder="heslo" autocomplete="current-password">
+    <button id="sPrihlasit">Prihlásiť</button>
+    <div id="sStav"></div>
+  </div>
+  <div id="spravcaPrihlaseny" hidden>
+    Prihlásený správca – v okne bodu môžete bod odstrániť.<br>
+    <button id="sOdhlasit">Odhlásiť</button>
+  </div>
+</div>
+
+<div id="formular">
+  <div class="karta">
+    <h3>Nový bod</h3>
+    <label for="fNazov">Názov</label>
+    <input type="text" id="fNazov" maxlength="80">
+    <label for="fInfo">Krátke info</label>
+    <textarea id="fInfo" maxlength="600"></textarea>
+    <label>Zvuková nahrávka (MP3, max. 10 MB)</label>
+    <div class="riadok">
+      <button type="button" id="fSubor">Vybrať MP3…</button>
+      <span id="nahravanieStav"></span>
+      <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
+    </div>
+    <div class="chyba" id="fChyba"></div>
+    <div class="tlacidla">
+      <button type="button" id="fZrusit">Zrušiť</button>
+      <button type="button" id="fUlozit" class="hlavne">Uložiť</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =================== NASTAVENIA =================== */
+const NASTAVENIA = {
+  stred:      [19.27228, 48.67745], // [dĺžka, šírka] – kostol sv. Žofie, Dúbravica
+  polomer:    500,                  // v metroch – ako ďaleko od stredu sa dá mapou posunúť
+  zoom:       17,                   // pevná mierka (približovanie je vypnuté)
+  farba:      "#2b2b2b",            // JEDINÁ farba všetkých prvkov
+  pozadie:    "#ffffff",            // farba podkladu
+  farbaVody:  "#8cc4e8",            // jemná modrá pre rieky a potoky
+  znacka:     false,                // true = bodka na kostole
+  vyplnStavieb: 0.12,               // priehľadnosť výplne budov (0 = len obrysy)
+  vrstevnicaKazdych: 2,             // interval vrstevníc v metroch
+  zvyraznenaKazdych: 10             // interval zvýraznených (s popisom výšky)
+};
+/* ================================================== */
+
+const F = NASTAVENIA.farba, B = NASTAVENIA.pozadie, V = NASTAVENIA.farbaVody;
+// zmes farby s pozadím → NEpriehľadná farba, aby vrstevnice nepresvitali cez budovy a cesty
+function zmes(farba, pozadie, t) {
+  const h = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = h(farba), b = h(pozadie);
+  return "#" + a.map((x, i) => Math.round(x * t + b[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
+}
+const sirka = (z14, z18) => ["interpolate", ["exponential", 1.6], ["zoom"], 14, z14, 18, z18];
+const [lng0, lat0] = NASTAVENIA.stred;
+
+const map = new maplibregl.Map({
+  container: "mapa",
+  center: NASTAVENIA.stred,
+  zoom: NASTAVENIA.zoom,
+  minZoom: NASTAVENIA.zoom,
+  maxZoom: NASTAVENIA.zoom,
+  dragRotate: false, pitchWithRotate: false, touchPitch: false,
+  scrollZoom: false, boxZoom: false, doubleClickZoom: false, touchZoomRotate: false,
+  attributionControl: false,
+  style: {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      osm: {
+        type: "vector",
+        url: "https://tiles.openfreemap.org/planet",
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openfreemap.org">OpenFreeMap</a> · výšky: Mapzen/AWS Terrain Tiles'
+      },
+      vrstevnice: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      bod: { type: "geojson", data: { type: "Feature", geometry: { type: "Point", coordinates: NASTAVENIA.stred } } }
+    },
+    layers: [
+      { id: "pozadie", type: "background", paint: { "background-color": NASTAVENIA.pozadie } },
+
+      // --- Vrstevnice ---
+      { id: "vrstevnice", type: "line", source: "vrstevnice",
+        filter: ["==", ["get", "hlavna"], false],
+        layout: { "line-join": "round" },
+        paint: { "line-color": F, "line-width": 0.8, "line-opacity": 0.5 } },
+      { id: "vrstevnice-hlavne", type: "line", source: "vrstevnice",
+        filter: ["==", ["get", "hlavna"], true],
+        layout: { "line-join": "round" },
+        paint: { "line-color": F, "line-width": 1.5, "line-opacity": 0.85 } },
+      { id: "vrstevnice-vysky", type: "symbol", source: "vrstevnice",
+        filter: ["==", ["get", "hlavna"], true],
+        layout: { "symbol-placement": "line", "symbol-spacing": 300,
+                  "text-field": ["concat", ["to-string", ["get", "vyska"]], " m"],
+                  "text-font": ["Noto Sans Regular"], "text-size": 11 },
+        paint: { "text-color": F, "text-halo-color": B, "text-halo-width": 2 } },
+
+      // --- Voda (nad vrstevnicami) ---
+      { id: "voda-plochy", type: "fill", source: "osm", "source-layer": "water",
+        paint: { "fill-color": zmes(V, B, 0.45) } },
+      { id: "voda-toky", type: "line", source: "osm", "source-layer": "waterway",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": V,
+                 "line-width": ["match", ["get", "class"], "river", 4, "canal", 3, "stream", 2.2, 1.4] } },
+
+      // --- Budovy ---
+      { id: "budovy-vypln", type: "fill", source: "osm", "source-layer": "building",
+        paint: { "fill-color": zmes(F, B, NASTAVENIA.vyplnStavieb) } },
+      { id: "budovy-obrys", type: "line", source: "osm", "source-layer": "building",
+        paint: { "line-color": zmes(F, B, 0.8), "line-width": 0.6 } },
+
+      // --- Ulice a cesty ---
+      { id: "chodniky", type: "line", source: "osm", "source-layer": "transportation",
+        filter: ["in", ["get", "class"], ["literal", ["path", "track"]]],
+        layout: { "line-cap": "round" },
+        paint: { "line-color": zmes(F, B, 0.6), "line-width": sirka(0.4, 1), "line-dasharray": [2, 2] } },
+      { id: "ulice-vedlajsie", type: "line", source: "osm", "source-layer": "transportation",
+        filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": F, "line-width": sirka(0.8, 4) } },
+      { id: "ulice-hlavne", type: "line", source: "osm", "source-layer": "transportation",
+        filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary"]]],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": F, "line-width": sirka(1.6, 8) } },
+
+      // --- Značka kostola ---
+      { id: "znacka", type: "circle", source: "bod",
+        layout: { visibility: NASTAVENIA.znacka ? "visible" : "none" },
+        paint: { "circle-radius": 7, "circle-color": F,
+                 "circle-stroke-width": 3, "circle-stroke-color": NASTAVENIA.pozadie } }
+    ]
+  }
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+
+/* ---- Obmedzenie pohybu na kruh s polomerom `polomer` ---- */
+const mLat = 111320, mLng = 111320 * Math.cos(lat0 * Math.PI / 180);
+map.on("move", () => {
+  const c = map.getCenter();
+  const dx = (c.lng - lng0) * mLng, dy = (c.lat - lat0) * mLat;
+  const d = Math.hypot(dx, dy);
+  if (d > NASTAVENIA.polomer) {
+    const k = NASTAVENIA.polomer / d;
+    map.setCenter([lng0 + (c.lng - lng0) * k, lat0 + (c.lat - lat0) * k]);
+  }
+});
+
+/* ---- Vrstevnice: stiahnu sa výškové dlaždice okolia, spoja a prepočítajú na čiary ---- */
+async function vypocitajVrstevnice() {
+  const Z = 14;                                  // výškové dlaždice ~6 m / pixel
+  const n = 2 ** Z, T = 256;
+  const okraj = NASTAVENIA.polomer + 1800;       // pokrytie aj pre veľké obrazovky
+  const lngToX = lng => (lng + 180) / 360 * n * T;
+  const latToY = lat => (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n * T;
+  const xToLng = x => x / (n * T) * 360 - 180;
+  const yToLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / (n * T)))) * 180 / Math.PI;
+
+  const x1 = Math.floor(lngToX(lng0 - okraj / mLng) / T), x2 = Math.floor(lngToX(lng0 + okraj / mLng) / T);
+  const y1 = Math.floor(latToY(lat0 + okraj / mLat) / T), y2 = Math.floor(latToY(lat0 - okraj / mLat) / T);
+  const W = (x2 - x1 + 1) * T, H = (y2 - y1 + 1) * T;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+  const ulohy = [];
+  for (let tx = x1; tx <= x2; tx++) for (let ty = y1; ty <= y2; ty++) {
+    ulohy.push(new Promise((ok, chyba) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => { ctx.drawImage(img, (tx - x1) * T, (ty - y1) * T); ok(); };
+      img.onerror = () => chyba(new Error("Nepodarilo sa načítať výškovú dlaždicu " + img.src));
+      img.src = `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/${Z}/${tx}/${ty}.png`;
+    }));
+  }
+  await Promise.all(ulohy);
+
+  // Dekódovanie výšok (Terrarium: R*256 + G + B/256 − 32768)
+  const px = ctx.getImageData(0, 0, W, H).data;
+  let v = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) v[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
+
+  // Vyhladenie (3× priemer 5×5, rýchla oddeliteľná verzia), aby čiary neboli schodovité
+  for (let pass = 0; pass < 3; pass++) v = rozmaz(v, W, H, 2);
+
+  let min = Infinity, max = -Infinity;
+  for (const e of v) { if (e < min) min = e; if (e > max) max = e; }
+  const krok = NASTAVENIA.vrstevnicaKazdych;
+  const prahy = [];
+  for (let t = Math.ceil(min / krok) * krok; t <= max; t += krok) prahy.push(t);
+
+  const ox = x1 * T, oy = y1 * T;
+  const prevod = ring => ring.map(([x, y]) => [xToLng(ox + x), yToLat(oy + y)]);
+  const features = d3.contours().size([W, H]).thresholds(prahy)(Array.from(v)).map(g => ({
+    type: "Feature",
+    properties: { vyska: Math.round(g.value), hlavna: Math.round(g.value) % NASTAVENIA.zvyraznenaKazdych === 0 },
+    geometry: { type: "MultiLineString", coordinates: g.coordinates.flatMap(poly => poly.map(prevod)) }
+  }));
+
+  console.log(`Vrstevnice: ${features.length} úrovní, výšky ${min.toFixed(0)}–${max.toFixed(0)} m`);
+  return { type: "FeatureCollection", features };
+}
+
+function rozmaz(v, W, H, r) {
+  const t = new Float32Array(W * H), o = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0, c = 0; for (let d = -r; d <= r; d++) { const xx = x + d; if (xx >= 0 && xx < W) { s += v[y * W + xx]; c++; } }
+    t[y * W + x] = s / c;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0, c = 0; for (let d = -r; d <= r; d++) { const yy = y + d; if (yy >= 0 && yy < H) { s += t[yy * W + x]; c++; } }
+    o[y * W + x] = s / c;
+  }
+  return o;
+}
+
+/* ---- Mapa sa ukáže až keď sú hotové vrstevnice aj všetky podklady ---- */
+const vrstevnice = vypocitajVrstevnice();          // výpočet začne hneď, súbežne s načítaním mapy
+vrstevnice.catch(() => {});                        // chyba sa vypíše nižšie
+let zobrazena = false;
+function zobraz() {
+  if (zobrazena) return;
+  zobrazena = true;
+  document.getElementById("nacitanie").classList.add("skryt");
+}
+setTimeout(zobraz, 20000);                          // poistka – po 20 s ukáž mapu v každom prípade
+
+map.on("load", async () => {
+  try {
+    map.getSource("vrstevnice").setData(await vrstevnice);
+  } catch (e) {
+    console.error("Vrstevnice:", e);
+  }
+  map.once("idle", zobraz);                         // všetky dlaždice načítané a vykreslené
+});
+
+/* =====================================================================
+   BODY S INFO A ZVUKOM (spoločné pre všetkých návštevníkov – Supabase)
+   ===================================================================== */
+const SUPABASE_URL = "https://bzk.supabase.co";   // ← doplňte (Project Settings → API)
+const SUPABASE_KEY = "jldyrwldhnxxhreovkfb";                     // ← doplňte verejný „anon / publishable“ kľúč
+const MAX_MB = 10;
+
+const nastavene = !SUPABASE_URL.includes("bzk");
+const sb = nastavene ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let jeSpravca = false;
+const znacky = [];
+
+/* ---- prehrávač (bez možnosti stiahnutia v rozhraní) ---- */
+const prehravac = new Audio();
+prehravac.preload = "none";
+let aktivnyOvladac = null;
+const fmt = t => isFinite(t) ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "0:00";
+["timeupdate", "ended", "pause", "play"].forEach(ev =>
+  prehravac.addEventListener(ev, () => aktivnyOvladac && aktivnyOvladac.obnov()));
+
+function el(tag, trieda, text) {
+  const e = document.createElement(tag);
+  if (trieda) e.className = trieda;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const urlZvuku = bod => bod.zvuk ? sb.storage.from("zvuky").getPublicUrl(bod.zvuk).data.publicUrl : null;
+
+function obsahPopupu(bod, marker) {
+  const url = urlZvuku(bod);
+  const box = el("div");
+  box.addEventListener("contextmenu", e => e.preventDefault());
+  box.append(el("p", "popup-nazov", bod.nazov));
+  if (bod.info) box.append(el("p", "popup-info", bod.info));
+  if (url) {
+    const riadok = el("div", "popup-prehraj");
+    const btn = el("button", null, "▶"); btn.title = "Prehrať nahrávku";
+    const lista = el("div", "lista"), plna = el("div"); lista.append(plna);
+    const cas = el("span", "cas", "0:00");
+    riadok.append(btn, lista, cas);
+    box.append(riadok);
+    const ovladac = { obnov() {
+      const moj = prehravac.src === url, hra = moj && !prehravac.paused;
+      btn.textContent = hra ? "❚❚" : "▶";
+      plna.style.width = moj && prehravac.duration ? (prehravac.currentTime / prehravac.duration * 100) + "%" : "0";
+      cas.textContent = moj ? fmt(prehravac.currentTime) : "0:00";
+    } };
+    btn.onclick = () => {
+      if (prehravac.src !== url) prehravac.src = url;
+      const predosly = aktivnyOvladac; aktivnyOvladac = ovladac;
+      if (predosly && predosly !== ovladac) predosly.obnov();
+      prehravac.paused ? prehravac.play() : prehravac.pause();
+    };
+  }
+  if (jeSpravca) {
+    const z = el("button", "popup-zmazat", "Odstrániť bod");
+    z.onclick = async () => {
+      if (!confirm("Naozaj odstrániť bod „" + bod.nazov + "“?")) return;
+      const { error } = await sb.from("body").delete().eq("id", bod.id);
+      if (error) { alert("Nepodarilo sa odstrániť: " + error.message); return; }
+      if (bod.zvuk) await sb.storage.from("zvuky").remove([bod.zvuk]);
+      if (prehravac.src === url) prehravac.pause();
+      marker.remove();
+    };
+    box.append(z);
+  }
+  return box;
+}
+
+function pridajZnacku(bod) {
+  const e = el("div", "bod-znacka"); e.title = bod.nazov;
+  const marker = new maplibregl.Marker({ element: e }).setLngLat([bod.lng, bod.lat]).addTo(map);
+  const popup = new maplibregl.Popup({ offset: 14, maxWidth: "300px" });
+  // obsah sa vytvára pri každom otvorení (aby sa po prihlásení správcu objavilo „Odstrániť“)
+  popup.on("open", () => popup.setDOMContent(obsahPopupu(bod, marker)));
+  popup.on("close", () => { const u = urlZvuku(bod); if (u && prehravac.src === u) prehravac.pause(); });
+  popup.setDOMContent(el("div"));
+  marker.setPopup(popup);
+  znacky.push(marker);
+  return marker;
+}
+
+async function nacitajBody() {
+  if (!sb) return;
+  const { data, error } = await sb.from("body").select("*").order("created_at");
+  if (error) { console.error("Body:", error); return; }
+  data.forEach(pridajZnacku);
+}
+map.on("load", nacitajBody);
+
+/* ---- pridávanie (môže ktokoľvek) ---- */
+const $ = id => document.getElementById(id);
+const btnPridat = $("btnPridat"), tip = $("tip");
+let rezimPridavania = false, novaPoloha = null, novyZvuk = null;
+
+function nastavRezim(zap) {
+  rezimPridavania = zap;
+  btnPridat.classList.toggle("aktivny", zap);
+  document.body.classList.toggle("pridavanie", zap);
+  tip.style.display = zap ? "block" : "none";
+}
+btnPridat.onclick = () => {
+  if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba pripojenie k databáze)."); return; }
+  nastavRezim(!rezimPridavania);
+};
+map.on("click", e => {
+  if (!rezimPridavania) return;
+  nastavRezim(false);
+  novaPoloha = e.lngLat;
+  otvorFormular();
+});
+
+function otvorFormular() {
+  $("fNazov").value = ""; $("fInfo").value = ""; $("fChyba").textContent = "";
+  $("fNazov").style.borderColor = "";
+  novyZvuk = null; $("fNahlad").hidden = true; $("fNahlad").removeAttribute("src");
+  $("nahravanieStav").textContent = "";
+  $("fUlozit").disabled = false; $("fUlozit").textContent = "Uložiť";
+  $("formular").style.display = "flex";
+  $("fNazov").focus();
+}
+const zatvorFormular = () => { $("fNahlad").pause(); $("formular").style.display = "none"; };
+
+$("fSubor").onclick = () => $("fSuborInput").click();
+$("fSuborInput").onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  $("fChyba").textContent = "";
+  const jeMp3 = /\.mp3$/i.test(f.name) || f.type === "audio/mpeg" || f.type === "audio/mp3";
+  if (!jeMp3) { $("fChyba").textContent = "Povolený je iba súbor MP3."; return; }
+  if (f.size > MAX_MB * 1024 * 1024) { $("fChyba").textContent = `Súbor je väčší ako ${MAX_MB} MB.`; return; }
+  novyZvuk = f;
+  $("nahravanieStav").textContent = f.name;
+  $("fNahlad").src = URL.createObjectURL(f);
+  $("fNahlad").hidden = false;
+};
+$("fZrusit").onclick = zatvorFormular;
+$("formular").addEventListener("click", e => { if (e.target.id === "formular") zatvorFormular(); });
+
+$("fUlozit").onclick = async () => {
+  const nazov = $("fNazov").value.trim();
+  if (!nazov) { $("fNazov").focus(); $("fNazov").style.borderColor = "#c00"; return; }
+  $("fUlozit").disabled = true; $("fUlozit").textContent = "Ukladám…"; $("fChyba").textContent = "";
+  try {
+    let zvuk = null;
+    if (novyZvuk) {
+      zvuk = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + ".mp3";
+      const { error } = await sb.storage.from("zvuky").upload(zvuk, novyZvuk, { contentType: "audio/mpeg", upsert: false });
+      if (error) throw error;
+    }
+    const { data, error } = await sb.from("body").insert({
+      lng: novaPoloha.lng, lat: novaPoloha.lat, nazov, info: $("fInfo").value.trim() || null, zvuk
+    }).select().single();
+    if (error) throw error;
+    zatvorFormular();
+    pridajZnacku(data).togglePopup();
+  } catch (e) {
+    console.error(e);
+    $("fChyba").textContent = "Bod sa nepodarilo uložiť: " + (e.message || e);
+    $("fUlozit").disabled = false; $("fUlozit").textContent = "Uložiť";
+  }
+};
+
+/* ---- správca (mazanie) – otvorí sa na adrese stránky s #admin ---- */
+async function obnovSpravcu() {
+  if (!sb) return;
+  const { data } = await sb.auth.getSession();
+  jeSpravca = !!(data && data.session);
+  $("spravcaPrihlasenie").hidden = jeSpravca;
+  $("spravcaPrihlaseny").hidden = !jeSpravca;
+  if (jeSpravca || location.hash === "#admin") $("spravca").style.display = "block";
+}
+$("sPrihlasit").onclick = async () => {
+  $("sStav").textContent = "Prihlasujem…";
+  const { error } = await sb.auth.signInWithPassword({ email: $("sEmail").value.trim(), password: $("sHeslo").value });
+  $("sStav").textContent = error ? "Nesprávny e-mail alebo heslo." : "";
+  obnovSpravcu();
+};
+$("sOdhlasit").onclick = async () => { await sb.auth.signOut(); jeSpravca = false; $("spravca").style.display = "none"; obnovSpravcu(); };
+addEventListener("hashchange", obnovSpravcu);
+obnovSpravcu();
+</script>
+</body>
+</html>

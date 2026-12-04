@@ -127,7 +127,7 @@
   .play { display: block; width: var(--tlacidlo); height: var(--tlacidlo); margin: 0 auto 20px; padding: 0;
           border: 0; background: none; cursor: pointer; border-radius: 50%; }
   .play svg { display: block; width: 100%; height: 100%; }
-  .cas-riadok { display: flex; align-items: center; gap: 24px; font: 500 30px/1 var(--text-font);
+  .cas-riadok { display: flex; align-items: center; gap: 24px; font: 400 19px/1 var(--text-font);
                 font-variant-numeric: tabular-nums; }
   .lista { flex: 1; height: 4px; background: var(--fialova-svetla); cursor: pointer; position: relative; }
   .lista::before { content: ""; position: absolute; inset: -10px 0; }      /* väčšia plocha na kliknutie */
@@ -146,7 +146,7 @@
   #formular textarea.pole { height: auto; min-height: 0; max-height: 200px; overflow-y: auto; }   /* rastie s textom */
   #formular .pole.chybne { background-image: radial-gradient(circle, #d0306a 4px, transparent 4.5px); }
   #formular .spodok { display: flex; align-items: center; gap: 22px; margin-top: 34px; }
-  #formular .spodok .info { flex: 1; font: 700 25px/1.32 var(--text-font); min-width: 0; }
+  #formular .spodok .info { flex: 1; font: 400 19px/1.35 var(--text-font); min-width: 0; }   /* doplnková info: regular, o stupeň menšia */
   #formular .spodok .info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #formular .kruh-btn { flex: none; width: var(--tlacidlo); height: var(--tlacidlo); padding: 0; border: 0; border-radius: 50%;
            background: none; cursor: pointer; transition: transform .2s ease, opacity .2s; }
@@ -220,12 +220,13 @@
     .okno .sekcia + .sekcia { margin-top: 20px; }
     .prehravac { padding-top: 28px; }
     .play { margin-bottom: 16px; }
-    .cas-riadok { font-size: 18px; gap: 14px; }
+    .cas-riadok { font-size: 15px; gap: 14px; }
     .zmazat { min-height: 44px; }
 
     /* Formulár (písmo min. 16 px – iOS potom pri písaní nepribližuje stránku) */
     #formular .polia { margin-top: 32px; }
-    #formular label, #formular .pole, #formular .spodok .info { font-size: 18px; }
+    #formular label, #formular .pole { font-size: 18px; }
+    #formular .spodok .info { font-size: 15px; }
     #formular .pole + label { margin-top: 18px; }
     #formular .pole { padding: 6px 0 18px; }
     #formular textarea.pole { max-height: 120px; }
@@ -254,8 +255,9 @@
     .okno .sekcia + .sekcia { margin-top: 12px; }
     .prehravac { padding-top: 14px; }
     .play { margin-bottom: 8px; }
-    .cas-riadok { font-size: 16px; gap: 12px; }
-    #formular label, #formular .pole, #formular .spodok .info { font-size: 16px; }
+    .cas-riadok { font-size: 14px; gap: 12px; }
+    #formular label, #formular .pole { font-size: 16px; }
+    #formular .spodok .info { font-size: 14px; }
     #formular .pole + label { margin-top: 10px; }
     #formular .pole { padding: 4px 0 14px; }
     #formular textarea.pole { max-height: 70px; }
@@ -291,8 +293,8 @@
   <button class="zavriet" aria-label="Zavrieť">×</button>
   <h2 id="bNazov"></h2>
   <div class="obsah">
-    <div class="sekcia" id="bPopisBlok"><span class="stitok">Popis</span><p id="bPopis"></p></div>
     <div class="sekcia" id="bAutorBlok"><span class="stitok">Autor nahrávky</span><p id="bAutor"></p></div>
+    <div class="sekcia" id="bPopisBlok"><span class="stitok">Popis</span><p id="bPopis"></p></div>
   </div>
   <div class="prehravac" id="bPrehravac">
     <button class="play" id="bPlay" aria-label="Prehrať">

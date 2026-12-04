@@ -24,7 +24,16 @@
   #mapa { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
   #mapa .maplibregl-canvas { cursor: grab; }
   #mapa .maplibregl-canvas:active { cursor: grabbing; }
-  #mapa .maplibregl-ctrl-attrib { background: rgba(255,255,255,.7); font: 10px system-ui, sans-serif; }
+  /* Zdroj mapových dát – nenápadne, vždy úplne dole v strede */
+  #mapa .maplibregl-ctrl-bottom-right { right: auto; left: 50%; transform: translateX(-50%);
+                                        bottom: env(safe-area-inset-bottom, 0px); }
+  #mapa .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 0 4px; }
+  #mapa .maplibregl-ctrl-attrib { background: transparent; box-shadow: none; font: 9px/1.4 system-ui, sans-serif;
+                                  color: #9a9a9a; opacity: .7; transition: opacity .2s; }
+  #mapa .maplibregl-ctrl-attrib:hover, #mapa .maplibregl-ctrl-attrib[open] { opacity: 1; }
+  #mapa .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 18px; }
+  #mapa .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(255,255,255,.85); padding: 2px 24px 2px 8px; }
+  #mapa .maplibregl-ctrl-attrib-button { width: 18px; height: 18px; background-size: 14px; opacity: .45; }
   #mapa .maplibregl-ctrl-attrib a { color: inherit; }
   /* ================= DIZAJN (Adobe XD) ================= */
   @font-face {                     /* Woodkit Text – nahrajte súbory do priečinka fonts/ */
@@ -52,6 +61,7 @@
                font: 30px/1 var(--nadpis-font); color: var(--fialova); text-transform: uppercase; }
   #nacitanie.skryt { opacity: 0; pointer-events: none; }
   #nacitanie .bodky { white-space: nowrap; }
+  #nacitanie .slovo + .slovo { margin-left: .3em; }   /* medzera medzi slovami (flex ignoruje bežnú medzeru) */
   #nacitanie .bodky span { display: inline-block; margin-left: -0.18em; opacity: 0; will-change: opacity;
                            animation: 1.8s ease-in-out infinite; }
   #nacitanie .bodky span:first-child { margin-left: 0; }
@@ -191,12 +201,14 @@
     /* Načítavanie: každé slovo aj bodky na samostatnom riadku, na stred */
     #nacitanie { flex-direction: column; font-size: 30px; line-height: 1.1; text-align: center; }
     #nacitanie .slovo, #nacitanie .bodky { display: block; }
+    #nacitanie .slovo + .slovo { margin-left: 0; }
 
     /* Nadpis na tri riadky */
-    #nadpis { font-size: clamp(26px, 8vw, 36px); line-height: 1.05; }
+    #nadpis { font-size: clamp(20px, 6.4vw, 30px); line-height: 1.08;
+              max-width: calc(100vw - 2 * var(--okraj) - clamp(64px, 20vw, 90px) - 28px); }   /* odstup od loga */
     #nadpis span { display: block; }
     #nadpis br { display: none; }
-    #logo { width: clamp(70px, 22vw, 100px); }
+    #logo { width: clamp(64px, 20vw, 90px); }
 
     /* Okná: šírka podľa displeja, výška podľa obsahu */
     .okno { width: calc(100vw - 2 * var(--okraj)); min-height: 0;
@@ -225,8 +237,6 @@
     #tip { bottom: calc(var(--okraj-dole) + var(--tlacidlo) + 16px); transform: translateX(-50%);
            width: calc(100vw - 2 * var(--okraj)); font-size: 18px; }
 
-    /* Zdroj mapových dát nad tlačidlom ? */
-    #mapa .maplibregl-ctrl-bottom-right { bottom: calc(var(--okraj-dole) + var(--tlacidlo) + 6px); }
   }
 
   /* Telefón na šírku / nízke okná */
@@ -452,6 +462,11 @@ const map = new maplibregl.Map({
   }
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+// zdroj dát začína zbalený (iba malé „i“), rozbalí sa po kliknutí
+map.once("load", () => {
+  const a = document.querySelector("#mapa .maplibregl-ctrl-attrib");
+  if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); }
+});
 
 /* ---- Obmedzenie pohybu: stred mapy max. `polomer` metrov od kostola ----
    Rieši to priamo MapLibre (maxBounds) – hranica = polomer + polovica obrazovky,

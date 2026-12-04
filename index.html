@@ -646,10 +646,18 @@ function otvorFormular() {
   $("fChyba").textContent = ""; $("fSuborInfo").textContent = "MP3, max. 10 MB";
   odoberZvuk();
   $("fUlozit").classList.remove("uklada");
+  overFormular();
   $("formular").hidden = false;
   prisposobPopis();
   $("fNazov").focus();
 }
+/* OK je aktívne iba ak je vyplnený názov, autor a pridaná MP3 (popis je nepovinný) */
+function overFormular() {
+  const ok = $("fNazov").value.trim() && $("fAutor").value.trim() && novyZvuk;
+  if (!$("fUlozit").classList.contains("uklada")) $("fUlozit").disabled = !ok;
+}
+["fNazov", "fAutor"].forEach(id => $(id).addEventListener("input", overFormular));
+
 function odoberZvuk() {
   novyZvuk = null;
   $("fSuborInfo").textContent = "MP3, max. 10 MB";
@@ -657,7 +665,7 @@ function odoberZvuk() {
   $("fSubor").classList.remove("vybrane");
   $("fSubor").setAttribute("aria-label", "Vybrať MP3 nahrávku");
   $("fSubor").title = "";
-  $("fUlozit").disabled = true;
+  overFormular();
 }
 // + vyberie súbor; ✓ (pri prejdení myšou ×) vybranú nahrávku odoberie
 $("fSubor").onclick = () => novyZvuk ? odoberZvuk() : $("fSuborInput").click();
@@ -676,13 +684,13 @@ $("fSuborInput").onchange = e => {
   $("fSubor").classList.add("vybrane");
   $("fSubor").setAttribute("aria-label", "Odobrať nahrávku");
   $("fSubor").title = "Odobrať nahrávku";
-  $("fUlozit").disabled = false;
+  overFormular();
 };
 
 $("fUlozit").onclick = async () => {
   const nazov = $("fNazov").value.trim();
   if (!nazov) { $("fNazov").focus(); $("fNazov").classList.add("chybne"); return; }
-  if (!novyZvuk) return;
+  if (!novyZvuk || !$("fAutor").value.trim()) return;
   $("fUlozit").disabled = true; $("fUlozit").classList.add("uklada"); $("fChyba").textContent = "";
   try {
     let zvuk = null;
@@ -703,7 +711,7 @@ $("fUlozit").onclick = async () => {
   } catch (e) {
     console.error(e);
     $("fChyba").textContent = "Nahrávku sa nepodarilo uložiť: " + (e.message || e);
-    $("fUlozit").disabled = !novyZvuk; $("fUlozit").classList.remove("uklada");
+    $("fUlozit").classList.remove("uklada"); overFormular();
   }
 };
 

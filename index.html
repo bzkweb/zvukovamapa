@@ -717,14 +717,17 @@ function vycentrujZnaky() {
 document.fonts.load('36px "Woodkit Text"', "×?OK").then(vycentrujZnaky).catch(() => {});
 
 /* bodkované čiary: krok sa prispôsobí šírke poľa – žiadna bodka sa neodreže (responzívne) */
-function nastavBodky(el) {
-  const W = el.clientWidth, d = 5, krok = 12;            // d = bodka vrátane vyhladenia okraja
-  if (!W) return;
+function nastavBodky(el, sirka) {
+  // skutočná (aj desatinná) šírka, zaokrúhlená nadol + 1 px rezerva → posledná bodka sa nikdy neodreže
+  const W = Math.floor(sirka ?? el.getBoundingClientRect().width) - 1, d = 5, krok = 12;
+  if (W <= d) return;
   const n = Math.max(2, Math.round((W - d) / krok) + 1);  // počet bodiek
   el.style.backgroundSize = ((W - d) / (n - 1)).toFixed(3) + "px 6px";
 }
-const sledovacBodiek = new ResizeObserver(z => z.forEach(e => nastavBodky(e.target)));
+const sledovacBodiek = new ResizeObserver(z => z.forEach(e =>
+  nastavBodky(e.target, e.borderBoxSize?.[0]?.inlineSize ?? e.target.getBoundingClientRect().width)));
 document.querySelectorAll("#formular .pole").forEach(el => sledovacBodiek.observe(el));
+addEventListener("resize", () => document.querySelectorAll("#formular .pole").forEach(el => nastavBodky(el)));
 
 /* textové pole Popis rastie s textom */
 function prisposobPopis() {

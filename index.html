@@ -108,6 +108,7 @@
       <span id="nahravanieStav"></span>
       <input type="file" id="fSuborInput" accept=".mp3,audio/mpeg" hidden>
     </div>
+    <audio id="fNahlad" controls controlslist="nodownload" hidden></audio>
     <div class="chyba" id="fChyba"></div>
     <div class="tlacidla">
       <button type="button" id="fZrusit">Zrušiť</button>
@@ -325,10 +326,12 @@ map.on("load", async () => {
    BODY S INFO A ZVUKOM (spoločné pre všetkých návštevníkov – Supabase)
    ===================================================================== */
 const SUPABASE_URL = "https://jldyrwldhnxxhreovkfb.supabase.co";   // ← doplňte (Project Settings → API)
-const SUPABASE_KEY = "jldyrwldhnxxhreovkfb";                     // ← doplňte verejný „anon / publishable“ kľúč
+const SUPABASE_KEY = "sb_publishable_lLb1dNcBvTr6ASjvIlmuXA_XcbP2CWe";                     // ← doplňte verejný „anon / publishable“ kľúč
 const MAX_MB = 10;
 
-const nastavene = !SUPABASE_URL.includes("bzk");
+const nastavene = SUPABASE_URL.includes(".supabase.co") && !SUPABASE_URL.includes("VAS-PROJEKT");
+// verejný kľúč je dlhý reťazec (začína „eyJ…“ alebo „sb_publishable_…“), nie ID projektu
+const klucOk = SUPABASE_KEY.startsWith("eyJ") || SUPABASE_KEY.startsWith("sb_publishable_");
 const sb = nastavene ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let jeSpravca = false;
 const znacky = [];
@@ -423,7 +426,8 @@ function nastavRezim(zap) {
   tip.style.display = zap ? "block" : "none";
 }
 btnPridat.onclick = () => {
-  if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba pripojenie k databáze)."); return; }
+  if (!sb) { alert("Pridávanie bodov ešte nie je nastavené (chýba adresa SUPABASE_URL)."); return; }
+  if (!klucOk) { alert("SUPABASE_KEY nie je správny kľúč. Vložte „anon / publishable“ kľúč z Supabase (Project Settings → API Keys)."); return; }
   nastavRezim(!rezimPridavania);
 };
 map.on("click", e => {

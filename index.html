@@ -103,7 +103,12 @@
   /* Značka bodu – fialový trojuholník (Component 2) */
   /* pozor: transform samotnej značky nastavuje MapLibre (poloha) – animuje sa iba vnútorné SVG */
   .bod-znacka { width: 44px; height: 38px; cursor: pointer; }
-  .bod-znacka svg { display: block; width: 100%; height: 100%; transition: transform .15s ease; transform-origin: 50% 100%; }
+  .bod-znacka svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .15s ease; transform-origin: 50% 100%; }
+  /* aktívny bod: biela výplň, fialový obrys (vnútorný, rovnaký obrys trojuholníka);
+     mierne zväčšený, aby opticky nepôsobil menší než plné body – hrot ostáva na mieste */
+  .bod-znacka .vnutro { fill: #fff; opacity: 0; transition: opacity .15s ease; }
+  .bod-znacka.aktivny .vnutro { opacity: 1; }
+  .bod-znacka.aktivny svg { transform: scale(1.12); }
 
   /* Okná (nahrávka, o projekte, nový bod) */
   .okno { position: fixed; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -181,6 +186,7 @@
     #logo:hover { transform: rotate(6deg); }            /* mierne pootočenie dole okolo stredu */
     .kruh:hover { transform: scale(1.06); }
     .bod-znacka:hover svg { transform: scale(1.15); }
+    .bod-znacka.aktivny:hover svg { transform: scale(1.15); }
     #formular .kruh-btn:not(:disabled):hover { transform: scale(1.06); }
     #fSubor.vybrane:hover .ikona-fajka { display: none; }   /* pri prejdení myšou: × = odobrať nahrávku */
     #fSubor.vybrane:hover .ikona-odobrat { display: inline; }
@@ -605,6 +611,7 @@ const okna = ["oknoBod", "oknoInfo", "formular"];
 function zatvorOkna() {
   okna.forEach(id => $(id).hidden = true);
   prehravac.pause();
+  document.querySelectorAll(".bod-znacka.aktivny").forEach(z => z.classList.remove("aktivny"));
 }
 document.querySelectorAll(".okno .zavriet").forEach(b => b.onclick = zatvorOkna);
 addEventListener("keydown", e => { if (e.key === "Escape") { zatvorOkna(); nastavRezim(false); } });
@@ -636,6 +643,7 @@ let aktualny = null;   // { bod, marker }
 function otvorBod(bod, marker) {
   zatvorOkna();
   aktualny = { bod, marker };
+  marker.getElement().classList.add("aktivny");
   $("bNazov").textContent = bod.nazov;
   $("bPopis").textContent = bod.info || "";   $("bPopisBlok").hidden = !bod.info;
   $("bAutor").textContent = bod.autor || "";  $("bAutorBlok").hidden = !bod.autor;
@@ -663,7 +671,9 @@ function pridajZnacku(bod) {
   const e = document.createElement("div");
   e.className = "bod-znacka";
   e.title = bod.nazov;
-  e.innerHTML = '<svg viewBox="0 0 44 38"><polygon points="0,0 44,0 22,38" fill="#A17FFF"/></svg>';
+  // vonkajší fialový trojuholník + vnútorný biely (odsadený o 4,5 px rovnomerne od všetkých hrán → obrys 4,5 px)
+  e.innerHTML = '<svg viewBox="0 0 44 38"><polygon points="0,0 44,0 22,38" fill="#A17FFF"/>' +
+                '<polygon class="vnutro" points="7.81,4.5 36.19,4.5 22,29.02"/></svg>';
   const marker = new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([bod.lng, bod.lat]).addTo(map);
   e.addEventListener("click", ev => { ev.stopPropagation(); otvorBod(bod, marker); });
   return marker;
